@@ -1,0 +1,5 @@
+MSG:1005,0,1,"SYNTHETIC fixture: two drives and empty slots","%1","x"
+DRV:0,2,999,1,"HL-DT-ST DVDRAM GP65NB60","ALIEN_DISC_2","E:"
+DRV:1,0,999,0,"ASUS SDRW-08D2S-U","","F:"
+DRV:2,256,999,0,"","",""
+DRV:3,256,999,0,"","",""

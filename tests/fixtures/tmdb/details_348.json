@@ -1,0 +1,33 @@
+{
+  "_synthetic": "Trimmed to the documented /movie/{id} shape with append_to_response=images,videos,release_dates",
+  "id": 348,
+  "title": "Alien",
+  "original_title": "Alien",
+  "release_date": "1979-05-25",
+  "runtime": 117,
+  "overview": "During its return to the earth, commercial spaceship Nostromo intercepts a distress signal from a distant planet.",
+  "poster_path": "/vfrQk5IPloGg1v9Rzbh2Eg3VGyM.jpg",
+  "backdrop_path": "/AmR3JG1VQVxU8TfAvljUhfSFUOx.jpg",
+  "images": {
+    "backdrops": [],
+    "posters": [],
+    "logos": [
+      {"file_path": "/logo_fr.png", "iso_639_1": "fr", "vote_average": 9.0},
+      {"file_path": "/logo_en_low.png", "iso_639_1": "en", "vote_average": 5.2},
+      {"file_path": "/logo_en_best.png", "iso_639_1": "en", "vote_average": 5.6},
+      {"file_path": "/logo_en.svg", "iso_639_1": "en", "vote_average": 9.9}
+    ]
+  },
+  "videos": {
+    "results": [
+      {"name": "Theatrical Trailer", "type": "Trailer", "site": "YouTube", "key": "a"},
+      {"name": "Teaser", "type": "Teaser", "site": "YouTube", "key": "b"},
+      {"name": "The Beast Within", "type": "Featurette", "site": "YouTube", "key": "c"},
+      {"name": "On Set With Ridley", "type": "Behind the Scenes", "site": "YouTube", "key": "d"},
+      {"name": "Chestburster", "type": "Clip", "site": "YouTube", "key": "e"},
+      {"name": "Gag Reel", "type": "Bloopers", "site": "YouTube", "key": "f"},
+      {"name": "Opening Credits", "type": "Opening Credits", "site": "YouTube", "key": "g"}
+    ]
+  },
+  "release_dates": {"results": []}
+}

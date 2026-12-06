@@ -1,0 +1,9 @@
+SYNTHETIC excerpt in the shape of `ffmpeg -hide_banner -demuxers`
+File formats:
+ D. = Demuxing supported
+ .E = Muxing supported
+ ---
+ D  dv              DV (Digital Video)
+ D  dvbsub          raw dvbsub
+ D  dvdvideo        DVD-Video
+ D  matroska,webm   Matroska / WebM

@@ -1,0 +1,30 @@
+{
+ "_synthetic": "Trimmed to the documented /tv/{id} shape; names, numbers and runtimes from themoviedb.org/tv/71365 (2026-12-06)",
+ "id": 71365,
+ "name": "Battlestar Galactica",
+ "original_name": "Battlestar Galactica",
+ "first_air_date": "2003-12-08",
+ "type": "Miniseries",
+ "overview": "Miniseries.",
+ "poster_path": "/bsg_poster.jpg",
+ "backdrop_path": "/bsg_backdrop.jpg",
+ "episode_run_time": [],
+ "seasons": [
+  {
+   "season_number": 0,
+   "name": "Specials",
+   "episode_count": 12
+  },
+  {
+   "season_number": 1,
+   "name": "Miniseries",
+   "episode_count": 2
+  }
+ ],
+ "images": {
+  "logos": []
+ },
+ "videos": {
+  "results": []
+ }
+}

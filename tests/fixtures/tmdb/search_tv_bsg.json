@@ -1,0 +1,19 @@
+{
+ "_synthetic": "Trimmed /search/tv shape",
+ "results": [
+  {
+   "id": 71365,
+   "name": "Battlestar Galactica",
+   "first_air_date": "2003-12-08",
+   "overview": "",
+   "poster_path": "/bsg_poster.jpg"
+  },
+  {
+   "id": 1972,
+   "name": "Battlestar Galactica",
+   "first_air_date": "2004-10-18",
+   "overview": "",
+   "poster_path": null
+  }
+ ]
+}

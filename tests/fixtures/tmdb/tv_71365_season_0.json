@@ -1,0 +1,78 @@
+{
+ "_synthetic": "See tv_71365.json",
+ "season_number": 0,
+ "episodes": [
+  {
+   "episode_number": 1,
+   "season_number": 0,
+   "name": "The Lowdown",
+   "runtime": 20
+  },
+  {
+   "episode_number": 2,
+   "season_number": 0,
+   "name": "Deleted Scenes",
+   "runtime": 21
+  },
+  {
+   "episode_number": 3,
+   "season_number": 0,
+   "name": "Sketches And Art",
+   "runtime": 4
+  },
+  {
+   "episode_number": 4,
+   "season_number": 0,
+   "name": "From Miniseries To Series",
+   "runtime": 9
+  },
+  {
+   "episode_number": 5,
+   "season_number": 0,
+   "name": "Change Is Good, Now They're Babes",
+   "runtime": 8
+  },
+  {
+   "episode_number": 6,
+   "season_number": 0,
+   "name": "The Cylon Centurion",
+   "runtime": 6
+  },
+  {
+   "episode_number": 7,
+   "season_number": 0,
+   "name": "Future-Past Technology",
+   "runtime": 8
+  },
+  {
+   "episode_number": 8,
+   "season_number": 0,
+   "name": "The Doctor Is Out (Of His Mind)",
+   "runtime": 8
+  },
+  {
+   "episode_number": 9,
+   "season_number": 0,
+   "name": "Production",
+   "runtime": 9
+  },
+  {
+   "episode_number": 10,
+   "season_number": 0,
+   "name": "Battlestar Galactica - Propaganda and War",
+   "runtime": null
+  },
+  {
+   "episode_number": 11,
+   "season_number": 0,
+   "name": "Visual Effects",
+   "runtime": 9
+  },
+  {
+   "episode_number": 12,
+   "season_number": 0,
+   "name": "Epilogue",
+   "runtime": 8
+  }
+ ]
+}

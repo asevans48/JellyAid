@@ -1,0 +1,16 @@
+{
+  "_synthetic": "Trimmed to the documented /search/movie response shape",
+  "page": 1,
+  "results": [
+    {"id": 348, "title": "Alien", "original_title": "Alien", "release_date": "1979-05-25",
+     "overview": "During its return to the earth, commercial spaceship Nostromo intercepts a distress signal from a distant planet.",
+     "poster_path": "/vfrQk5IPloGg1v9Rzbh2Eg3VGyM.jpg", "popularity": 50.1},
+    {"id": 8077, "title": "Alien³", "original_title": "Alien³", "release_date": "1992-05-22",
+     "overview": "After escaping with Newt and Hicks from the alien planet, Ripley crash lands on Fiorina 161.",
+     "poster_path": "/xh5wI0UoW7DfS1IyLy3d2CgrCEP.jpg", "popularity": 30.0},
+    {"id": 999001, "title": "Alien Documentary", "original_title": "Alien Documentary", "release_date": "",
+     "overview": "", "poster_path": null, "popularity": 0.1}
+  ],
+  "total_pages": 1,
+  "total_results": 3
+}

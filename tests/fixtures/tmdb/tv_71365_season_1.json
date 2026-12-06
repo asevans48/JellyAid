@@ -1,0 +1,18 @@
+{
+ "_synthetic": "See tv_71365.json",
+ "season_number": 1,
+ "episodes": [
+  {
+   "episode_number": 1,
+   "season_number": 1,
+   "name": "Part 1",
+   "runtime": 95
+  },
+  {
+   "episode_number": 2,
+   "season_number": 1,
+   "name": "Part 2",
+   "runtime": 90
+  }
+ ]
+}

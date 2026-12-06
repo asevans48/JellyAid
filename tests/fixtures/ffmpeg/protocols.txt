@@ -1,0 +1,10 @@
+SYNTHETIC excerpt in the shape of `ffmpeg -hide_banner -protocols`
+Supported file protocols:
+Input:
+  async
+  bluray
+  file
+  http
+Output:
+  file
+  http

@@ -1,0 +1,18 @@
+[project]
+name = "disc-extras-namer"
+version = "0.1.0"
+description = "Name and file disc extras into a Jellyfin movie library"
+requires-python = ">=3.12"
+dependencies = ["PySide6", "httpx", "pydantic>=2", "keyring"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --import-mode=importlib -m 'not media and not ui and not e2e and not windows'"
+markers = [
+    "media: runs real ffmpeg/ffprobe on generated clips (skipped when ffmpeg is missing)",
+    "ui: offscreen Qt smoke tests",
+    "e2e: whole-movie runs on fakes",
+    "windows: needs real Windows behaviour",
+]
