@@ -118,3 +118,36 @@ def test_movie_nfo_uses_the_edited_title_and_description(tmp_path):
         "Alien (Remastered) (1979) [tmdbid-348].nfo")
     assert "<title>Alien (Remastered)</title>" in meta[0].content
     assert "<plot>Edited plot</plot>" in meta[0].content
+
+
+def test_movie_versions_use_the_folder_name_with_the_tmdb_id():
+    s = session()
+    s.proposals["C:/rip/t02.mkv"].role = "main"
+    s.proposals["C:/rip/t02.mkv"].approved = True
+    s.proposals["C:/rip/t00.mkv"].version_label = "Widescreen"
+    s.proposals["C:/rip/t02.mkv"].version_label = "Fullscreen"
+    plan = transfer.build(s, Settings(), "D:\\Movies", pathcls=PureWindowsPath)
+    assert plan.errors == []
+    mains = sorted(PureWindowsPath(i.destination).name for i in plan.items if i.kind == "main")
+    assert mains == ["Alien (1979) [tmdbid-348] - Fullscreen.mkv",
+                     "Alien (1979) [tmdbid-348] - Widescreen.mkv"]
+
+
+def test_two_copies_of_one_episode_need_their_own_labels():
+    from disc_extras_namer.core.models import Episode, TvSeason
+    show = Movie(kind="tv", tmdb_id=1972, title="BSG", year=2004,
+                 seasons=[TvSeason(number=1, episodes=[Episode(season=1, number=1, name="33")])])
+    eps = {p: Proposal(path=p, role="episode", season=1, episode=1, title="33", approved=True)
+           for p in ("a.mkv", "b.mkv")}
+    s = Session(kind="tv", movie=show, proposals=eps,
+                files=[MediaFile(path=p, size=1, mtime=0) for p in eps])
+    plan = transfer.build(s, Settings(), "/tv")
+    assert any("Each version of S01E01 needs a version label" in e for e in plan.errors)
+    eps["a.mkv"].version_label, eps["b.mkv"].version_label = "Widescreen", "widescreen"
+    assert any("share the label" in e for e in transfer.build(s, Settings(), "/tv").errors)
+    eps["b.mkv"].version_label = "Fullscreen"
+    plan = transfer.build(s, Settings(), "/tv")
+    assert plan.errors == []
+    names = sorted(i.destination.rsplit("/", 1)[1] for i in plan.items if i.kind == "episode")
+    assert names == ["BSG (2004) - S01E01 - 33 - Fullscreen.mkv",
+                     "BSG (2004) - S01E01 - 33 - Widescreen.mkv"]

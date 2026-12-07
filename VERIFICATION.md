@@ -127,3 +127,5 @@ Dev machine: macOS, Python 3.12, ffmpeg 8.1.1 (Homebrew; built without libdvdnav
 | Jellyfin reads the `.nfo` files: edited titles and descriptions shown, the movie and show still matched by the TMDB id, season extras shown under their season | OUTSTANDING (needs the Jellyfin server) |
 | The real `vision` model fills `season` sensibly for season featurettes, and the season guess is right on real disc names | OUTSTANDING (needs the API key and real discs) |
 | The mapping window on Windows 11 at 125–150 % scaling: column widths, cell editing, the ✎ mark | OUTSTANDING (needs the Windows PC) |
+| Versions: `Title (Year) [tmdbid-N] - Label` for movies, `… - S01E01 - Title - Label` for episodes, a label required for each copy, the Version column and typed names in the mapping window, suggested labels for two copies of one episode (`tests/workflow/test_transfer.py`, `test_mapping.py`, `test_tv.py`, `tests/ui/test_mapping.py`) | DONE 2026-12-06 (Mac) |
+| Jellyfin groups the movie and episode versions into one item with a version picker | OUTSTANDING (needs the Jellyfin server) |

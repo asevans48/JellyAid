@@ -143,6 +143,21 @@ name by hand in Review.
    (or moves) the files; **Save without writing** keeps the edits for later; **Cancel** forgets
    them.
 
+   **Versions** (for example a widescreen and a fullscreen copy of the same movie or episode):
+   set the **Version** column (in Review or in the mapping window) to a preset such as
+   Widescreen, Fullscreen or Extended Cut, or type your own. You can also type the whole name,
+   for example `Alien (1979) [tmdbid-348] - Fullscreen`, and the app takes the label from it.
+   The files are named
+   ```
+   Movies\Alien (1979) [tmdbid-348]\Alien (1979) [tmdbid-348] - Widescreen.mkv
+   Movies\Alien (1979) [tmdbid-348]\Alien (1979) [tmdbid-348] - Fullscreen.mkv
+   TV Shows\...\Season 01\Battlestar Galactica (2004) - S01E01 - 33 - Widescreen.mkv
+   ```
+   A movie's versions always start with its folder name exactly; Jellyfin needs that to group
+   them. If an existing folder is reused, its name is used as it is. Each copy needs its own
+   label, and Apply says which movie or episode is missing one. Jellyfin plays the
+   alphabetically first version by default, so Fullscreen comes before Widescreen.
+
    Titles and descriptions are written as Jellyfin `.nfo` files: `tvshow.nfo` in a show folder,
    and one beside each movie file and episode. They are listed in the mapping window, never
    replace an `.nfo` already there, and are removed by Undo. Turn them off in Settings > Library

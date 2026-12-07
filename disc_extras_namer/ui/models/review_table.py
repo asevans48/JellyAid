@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor
 
 from disc_extras_namer.core import naming
 from disc_extras_namer.utils.text import format_duration, natural_key
-from disc_extras_namer.workflow import transfer
+from disc_extras_namer.workflow import transfer, tv
 
 COLS = ("Frames", "File", "Runtime", "Use as", "Category / Episode", "Title", "Version", "Library name",
         "Confidence", "Source", "Reason", "Approve")
@@ -174,6 +174,7 @@ class ReviewTableModel(QAbstractTableModel):
             if code is None:
                 return False
             (p.season, p.episode, p.episode_end), p.source = code, "manual"
+            tv.suggest_episode_versions(self.state.session)
         elif role == Qt.ItemDataRole.EditRole and col == C_CAT:
             p.category, p.source = str(value), "manual"
         elif role == Qt.ItemDataRole.EditRole and col == C_TITLE:

@@ -142,3 +142,33 @@ def merge_split(s: Session, rows: dict[str, Proposal], files: list[MediaFile]) -
     pieces = [p for p in rows if rows[p].split_from]
     if pieces:
         s.log("split", f"Split {Path(rows[pieces[0]].split_from).name} into {len(pieces)} files")
+
+
+def suggest_episode_versions(s: Session) -> int:
+    """Decision 65: when two rows have the same episode code, suggest labels for the unlabelled
+    ones from aspect ratio and length (Widescreen, Fullscreen, Extended Cut). Returns how many."""
+    files = {f.path: f for f in s.files}
+    groups: dict[str, list[Proposal]] = {}
+    for p in s.proposals.values():
+        if p.role == "episode" and p.season is not None and p.episode is not None:
+            groups.setdefault(naming.episode_code(p.season, p.episode, p.episode_end), []).append(p)
+    count = 0
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        probes = {p.path: files[p.path].probe if p.path in files else None for p in group}
+        durations = {k: (v.duration or 0) if v else 0 for k, v in probes.items()}
+        shortest = min(durations.values())
+        taken = {naming.clean_version_label(p.version_label).casefold() for p in group
+                 if p.version_label}
+        for p in group:
+            if p.version_label:
+                continue
+            probe = probes[p.path]
+            label = naming.suggest_version_label(probe.display_aspect if probe else None,
+                                                 durations[p.path] - shortest)
+            if label and label.casefold() not in taken:
+                p.version_label = label
+                taken.add(label.casefold())
+                count += 1
+    return count

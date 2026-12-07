@@ -1,11 +1,13 @@
 """Section 3f in the UI: project card, mapping window, writing from it (pytest -m ui)."""
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QDialog, QMessageBox
 
 from disc_extras_namer.core.models import Movie
 from disc_extras_namer.ui.dialogs import mapping as mapping_dialog
-from disc_extras_namer.ui.dialogs.mapping import C_DESC, C_FOLDER, C_NAME, C_TITLE, MappingDialog
+from disc_extras_namer.ui.dialogs.mapping import (C_DESC, C_FOLDER, C_NAME, C_TITLE, C_VERSION,
+                                                  MappingDialog)
 from disc_extras_namer.ui.project_card import ProjectDialog, parse_seasons, season_summary
 from tests.fakes.files import snapshot
 from tests.fakes.tv import bsg
@@ -116,3 +118,26 @@ def test_cancel_keeps_the_session(qapp, tmp_path):
     dialog.edit(key, C_FOLDER, "Elsewhere")
     dialog.reject()
     assert state.session.model_dump() == before
+
+
+def test_version_column_names_movie_versions(qapp, tmp_path):
+    w, state, _ = ready_movie(qapp, tmp_path)
+    state.session.movie = Movie(tmdb_id=348, title="Alien", year=1979)
+    props = state.session.proposals
+    second = next(p for p in props.values() if p.role == "extra")
+    second.role, second.approved = "main", True
+    dialog = MappingDialog(state)
+    assert "Each version of the main feature needs a version label" in dialog.errors.text()
+    assert not dialog.apply_btn.isEnabled()
+    mains = [r.key for r in dialog.rows if r.kind == "main"]
+    assert dialog.table.item(dialog.row_index(mains[0]), C_VERSION).flags() & \
+        Qt.ItemFlag.ItemIsEditable
+    dialog.edit(mains[0], C_VERSION, "Widescreen")
+    base = dialog.rows[dialog.row_index(mains[1])].base
+    dialog.edit(mains[1], C_NAME, base + " - Fullscreen")
+    names = sorted(r.name for r in dialog.rows if r.kind == "main")
+    assert names == ["Alien (1979) [tmdbid-348] - Fullscreen", "Alien (1979) [tmdbid-348] - Widescreen"]
+    assert dialog.errors.text() == "" and dialog.apply_btn.isEnabled()
+    dialog._finish("save")
+    dialog.merge()
+    assert sorted(props[k].version_label for k in mains) == ["Fullscreen", "Widescreen"]

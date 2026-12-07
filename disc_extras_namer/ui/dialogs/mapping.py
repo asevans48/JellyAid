@@ -12,10 +12,12 @@ from PySide6.QtWidgets import (
 )
 
 from disc_extras_namer.core import library
+from disc_extras_namer.core.naming import VERSION_PRESETS
+from disc_extras_namer.ui.models.delegates import ComboDelegate
 from disc_extras_namer.workflow import mapping, transfer
 
-COLUMNS = ["File", "Type", "Folder", "File name", "Title", "Description", "State"]
-C_FILE, C_TYPE, C_FOLDER, C_NAME, C_TITLE, C_DESC, C_STATE = range(len(COLUMNS))
+COLUMNS = ["File", "Type", "Folder", "File name", "Version", "Title", "Description", "State"]
+C_FILE, C_TYPE, C_FOLDER, C_NAME, C_VERSION, C_TITLE, C_DESC, C_STATE = range(len(COLUMNS))
 KEY_ROLE = Qt.ItemDataRole.UserRole + 1
 WARN = QColor("#fff3cd")
 STATE_TEXT = {"new": "new", "already_present": "already there", "renamed": "renamed",
@@ -54,13 +56,17 @@ class MappingDialog(QDialog):
         head.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         head.setSectionResizeMode(C_DESC, QHeaderView.ResizeMode.Stretch)
         for col, width in ((C_FILE, 140), (C_TYPE, 70), (C_FOLDER, 170), (C_NAME, 330),
-                           (C_TITLE, 160), (C_STATE, 100)):
+                           (C_VERSION, 120), (C_TITLE, 160), (C_STATE, 100)):
             self.table.setColumnWidth(col, width)
+        self.table.setItemDelegateForColumn(C_VERSION, ComboDelegate(
+            lambda: ["", *VERSION_PRESETS], editable=True, parent=self.table))
         self.table.itemChanged.connect(self._edited)
-        hint = QLabel("Double-click Folder, File name, Title or Description to change it. A Season "
-                      "or extras folder (e.g. “Season 02/featurettes”) sets the season and type; "
-                      "any other folder is used as typed. Clear a file name to go back to the "
-                      "automatic one. Yellow cells have a warning: hover to read it.")
+        hint = QLabel("Double-click Folder, File name, Version, Title or Description to change it. "
+                      "A Season or extras folder (e.g. “Season 02/featurettes”) sets the season "
+                      "and type; any other folder is used as typed. Version names a movie or "
+                      "episode “… - Widescreen”; each copy of one movie or episode needs its own. "
+                      "Clear a file name to go back to the automatic one. Yellow cells have a "
+                      "warning: hover to read it.")
         hint.setWordWrap(True)
         self.errors = QLabel()
         self.errors.setWordWrap(True)
@@ -106,7 +112,7 @@ class MappingDialog(QDialog):
         self.table.setRowCount(len(self.rows))
         for r, row in enumerate(self.rows):
             values = [row.source_name, mapping.KIND_TEXT.get(row.kind, row.kind),
-                      row.folder or "(title folder)", row.name + row.ext, row.title,
+                      row.folder or "(title folder)", row.name + row.ext, row.version, row.title,
                       row.description, STATE_TEXT.get(row.state, row.state)]
             for c, text in enumerate(values):
                 item = QTableWidgetItem(text)
@@ -137,6 +143,8 @@ class MappingDialog(QDialog):
             return False
         if col in (C_FOLDER, C_NAME, C_TITLE):
             return True
+        if col == C_VERSION:
+            return row.kind in ("main", "episode")
         return col == C_DESC and row.kind in ("main", "episode")
 
     # --- edits ---------------------------------------------------------------------------
@@ -152,7 +160,9 @@ class MappingDialog(QDialog):
         if col == C_FOLDER:
             mapping.set_folder(self.work, key, "" if text == "(title folder)" else text)
         elif col == C_NAME:
-            mapping.set_name(self.work, key, text.replace("✎", "").strip(), row.name)
+            mapping.set_name(self.work, key, text.replace("✎", "").strip(), row.name, row.base)
+        elif col == C_VERSION:
+            mapping.set_version(self.work, key, text)
         elif col == C_TITLE:
             mapping.set_title(self.work, key, text)
         elif col == C_DESC:

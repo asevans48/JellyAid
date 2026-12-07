@@ -109,3 +109,28 @@ def test_title_folder_and_merge_back_only_what_changed():
     assert live.folder_override == "BSG Mini" and live.proposals["r/b.mkv"].season == 1
     assert live.proposals["r/a.mkv"].title == "Changed by Analyze meanwhile"
     assert plan(live).movie_dir == "/tv/BSG Mini"
+
+
+def test_versions_from_the_version_cell_or_a_typed_name():
+    s = tv_session()
+    row = by_key(s)["r/a.mkv"]
+    assert row.base == "Battlestar Galactica (2003) - S01E01 - Night 1" and row.version == ""
+    mapping.set_version(s, "r/a.mkv", "Wide-screen")
+    row = by_key(s)["r/a.mkv"]
+    assert row.version == "Wide screen" and row.name.endswith("Night 1 - Wide screen")
+    mapping.set_name(s, "r/a.mkv", row.base + " - Fullscreen.mkv", row.name, row.base)
+    p = s.proposals["r/a.mkv"]
+    assert (p.version_label, p.target_name) == ("Fullscreen", None)
+    mapping.set_name(s, "r/a.mkv", row.base, by_key(s)["r/a.mkv"].name, row.base)
+    assert p.version_label is None and p.target_name is None
+    mapping.set_version(s, "r/b.mkv", "Widescreen")  # extras have no versions
+    assert s.proposals["r/b.mkv"].version_label is None
+
+    m = Session(movie=Movie(tmdb_id=348, title="Alien", year=1979),
+                proposals={"t.mkv": Proposal(path="t.mkv", role="main", approved=True)},
+                files=[MediaFile(path="t.mkv", size=1, mtime=0)])
+    row = by_key(m)["t.mkv"]
+    assert row.base == "Alien (1979) [tmdbid-348]"
+    mapping.set_name(m, "t.mkv", "Alien (1979) [tmdbid-348] - Fullscreen", row.name, row.base)
+    assert by_key(m)["t.mkv"].name == "Alien (1979) [tmdbid-348] - Fullscreen"
+    assert m.proposals["t.mkv"].target_name is None

@@ -492,6 +492,19 @@ disc correctly into what is already there (no library-wide audit, no renaming of
     TMDB id (selectable, with Copy and a link to the TMDB page), the description, and for a show
     the number of seasons and episodes, and the season(s) on this disc with their episode counts.
     "Edit…" changes title, year, description and (TV) seasons.
+65. **Versions of movies and episodes** (e.g. Widescreen and Fullscreen). A movie version is
+    `<folder name> - <Label>`, i.e. `<Title> (<Year>) [tmdbid-N] - <Label>` for a new folder.
+    Jellyfin requires every version to start with the folder name character for character, so
+    a reused or typed folder name is used as it is. An episode version is
+    `<Show> (<Year>) - S01E02 - <Title> - <Label>` in the season folder; Jellyfin groups versions
+    by season folder and episode code. The show's TMDB id is not put in episode names: Jellyfin
+    would read it as the episode's own id. Two or more files of one movie, or of one episode
+    code, each need a label, and labels must differ (Apply is blocked otherwise). The mapping
+    window has a Version column with the presets; typing `<automatic name> - <Label>` (or `_`,
+    `.`, `[Label]`) as a file name sets the label instead of fixing the name. When the user gives
+    two Review rows the same episode code, labels are suggested from aspect ratio and length.
+    Jellyfin lists versions alphabetically and plays the first by default (Fullscreen before
+    Widescreen).
 
 ## 4. Shared models (`models.py`)
 

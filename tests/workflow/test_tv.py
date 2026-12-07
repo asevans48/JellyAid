@@ -123,3 +123,20 @@ def test_ai_can_pick_a_tmdb_special(tmp_path):
     assert (row.role, row.season, row.episode, row.title, row.approved) == \
         ("episode", 0, 2, "Deleted Scenes", True)
     assert "S00E02" in row.reason
+
+
+def test_two_copies_of_an_episode_get_suggested_labels():
+    from disc_extras_namer.core.models import MediaFile, ProbeInfo, Proposal, Session
+    files = [MediaFile(path="w.mkv", size=1, mtime=0,
+                       probe=ProbeInfo(duration=2580, width=720, height=480, sar="32:27")),
+             MediaFile(path="f.mkv", size=1, mtime=0,
+                       probe=ProbeInfo(duration=2580, width=720, height=480, sar="8:9")),
+             MediaFile(path="x.mkv", size=1, mtime=0,
+                       probe=ProbeInfo(duration=2700, width=720, height=480, sar="32:27"))]
+    props = {f.path: Proposal(path=f.path, role="episode", season=1, episode=1) for f in files}
+    props["x.mkv"].episode = 2
+    s = Session(kind="tv", files=files, proposals=props)
+    assert tv.suggest_episode_versions(s) == 2
+    assert (props["w.mkv"].version_label, props["f.mkv"].version_label,
+            props["x.mkv"].version_label) == ("Widescreen", "Fullscreen", None)
+    assert tv.suggest_episode_versions(s) == 0  # labels the user has are kept

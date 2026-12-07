@@ -57,21 +57,31 @@ def main_file_stem(folder_name: str, label: str | None) -> str:
     return f"{folder_name} - {clean}" if clean else folder_name
 
 
-def validate_versions(labels: list[str | None]) -> list[str]:
-    """Errors that block Apply. labels has one entry per main file."""
+def validate_versions(labels: list[str | None], what: str = "the main feature") -> list[str]:
+    """Errors that block Apply. labels has one entry per file of one movie or one episode."""
     if len(labels) < 2:
         return []
     errors: list[str] = []
     cleaned = [clean_version_label(x) for x in labels]
     if any(not c for c in cleaned):
-        errors.append("Each version of the main feature needs a version label "
+        errors.append(f"Each version of {what} needs a version label "
                       "(for example Theatrical Cut or Widescreen).")
     seen: set[str] = set()
     for c in cleaned:
         if c and c.casefold() in seen:
-            errors.append(f'Two versions share the label "{c}". Labels must be unique.')
+            errors.append(f'Two versions of {what} share the label "{c}". Labels must be unique.')
         seen.add(c.casefold())
     return errors
+
+
+def split_version(name: str, base: str) -> str | None:
+    """'<base> - Widescreen' -> 'Widescreen' (any of Jellyfin's separators); None otherwise."""
+    if not base or not name.casefold().startswith(base.casefold()):
+        return None
+    rest = name[len(base):]
+    m = re.match(r"^\s*(?:[-._]\s*(.+?)|\[(.+?)\])\s*$", rest)
+    label = clean_version_label((m.group(1) or m.group(2)) if m else "")
+    return label or None
 
 
 def suggest_version_label(aspect: float | None, longer_by_seconds: float = 0.0) -> str | None:

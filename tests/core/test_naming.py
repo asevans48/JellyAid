@@ -124,3 +124,20 @@ def test_guess_season():
                                              "Series 3", "Battlestar", "ALIENS 2"]] == \
         [2, 3, None, 3, None, None]
     assert naming.guess_season("", "LOST_SEASON_4") == 4
+
+
+def test_version_messages_name_the_episode():
+    assert n.validate_versions([None, "Widescreen"], "S01E02")[0].startswith(
+        "Each version of S01E02 needs a version label")
+
+
+def test_split_version_reads_jellyfin_separators():
+    base = "Alien (1979) [tmdbid-348]"
+    assert n.split_version(f"{base} - Widescreen", base) == "Widescreen"
+    assert n.split_version(f"{base}_Fullscreen", base) == "Fullscreen"
+    assert n.split_version(f"{base}.Director's Cut", base) == "Director's Cut"
+    assert n.split_version(f"{base} [Extended Cut]", base) == "Extended Cut"
+    assert n.split_version(f"alien (1979) [TMDBID-348] - 4K", base) == "4K"
+    assert n.split_version(base, base) is None
+    assert n.split_version(f"{base}Widescreen", base) is None
+    assert n.split_version("Other - Widescreen", base) is None

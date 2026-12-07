@@ -132,6 +132,7 @@ def build(session: Session, settings: Settings, library_root: str,
         unnumbered = [p for p in eps if p.season is None or p.episode is None]
         if unnumbered:
             errors.append(f"{len(unnumbered)} approved episodes have no season or episode number.")
+        errors += episode_version_errors([p for p in eps if p not in unnumbered])
     elif not mains:
         errors.append("No main feature is approved.")
     missing = [p.path for p in props if p.approved and p.role == "extra" and not p.category]
@@ -139,6 +140,17 @@ def build(session: Session, settings: Settings, library_root: str,
         errors.append(f"{len(missing)} approved extras have no category.")
     unapproved = sum(1 for p in props if p.role != "skip" and not p.approved)
     return Plan(items, str(movie_dir), errors, unapproved, existing)
+
+
+def episode_version_errors(eps: list[Proposal]) -> list[str]:
+    """Two files of one episode are versions (decision 65): each needs its own label."""
+    groups: dict[str, list[Proposal]] = {}
+    for p in eps:
+        groups.setdefault(naming.episode_code(p.season, p.episode, p.episode_end), []).append(p)
+    errors = []
+    for code, group in sorted(groups.items()):
+        errors += naming.validate_versions([p.version_label for p in group], code)
+    return errors
 
 
 def apply(session: Session, plan: Plan, movie_id: str, mode: str, staging: str,
