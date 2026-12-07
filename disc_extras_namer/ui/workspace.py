@@ -6,14 +6,13 @@ from PySide6.QtWidgets import (
     QLabel, QListWidget, QSplitter, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from disc_extras_namer.core.models import Movie
 from disc_extras_namer.ui.pages.analyze import AnalyzePage
 from disc_extras_namer.ui.pages.apply import ApplyPage
 from disc_extras_namer.ui.pages.extras import ExtrasPage
 from disc_extras_namer.ui.pages.movie import MoviePage
 from disc_extras_namer.ui.pages.review import ReviewPage
 from disc_extras_namer.ui.pages.source import SourcePage
-from disc_extras_namer.ui.poster_header import PosterHeader
+from disc_extras_namer.ui.project_card import ProjectCard
 from disc_extras_namer.ui.step_bar import StepBar
 
 ACTIVITY_LIMIT = 200
@@ -33,8 +32,8 @@ class Workspace(QWidget):
         self.state = None
         self.steps = StepBar()
         self.steps.step_clicked.connect(self.go)
-        self.header = PosterHeader()
-        self.header.edit_title.connect(self._edit_title)
+        self.header = ProjectCard()
+        self.header.edit_project.connect(self._edit_project)
         self.header.reset_title.connect(self._reset_title)
         self.source = SourcePage()
         self.movie = MoviePage()
@@ -121,21 +120,14 @@ class Workspace(QWidget):
         if state is None:
             return
         self.steps.set_reachable(reachable_steps(state))
-        movie = state.session.movie
-        self.header.show_movie(state.session.effective_title(), state.session.effective_year(),
-                               movie.tmdb_id if movie else None, state.folder_name(),
-                               state.entry.poster_file,
-                               bool(state.session.title_override or state.session.year_override))
+        self.header.show_project(state)
         self.activity.clear()
         for entry in reversed(state.session.activity[-ACTIVITY_LIMIT:]):
             self.activity.addItem(f"{entry.time.replace('T', ' ')[:19]}  {entry.message}")
 
-    def _edit_title(self, title: str, year) -> None:
+    def _edit_project(self, title: str, year, overview: str, seasons) -> None:
         if self.state and title:
-            if self.state.session.movie is None:
-                self.state.set_movie(Movie(title=title, year=year))
-            else:
-                self.state.set_title_override(title, year)
+            self.state.set_project(title, year, overview, seasons)
 
     def _reset_title(self) -> None:
         if self.state:

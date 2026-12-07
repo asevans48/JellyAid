@@ -35,10 +35,11 @@ class Candidate(BaseModel):
     title: str
     runtime_seconds: float | None = None
     precision: Literal["s", "min"] = "s"
-    source: Literal["pasted", "tmdb", "special"] = "pasted"
+    source: Literal["pasted", "tmdb", "special", "episode", "feature"] = "pasted"
     category_hint: str | None = None
     season: int | None = None  # TMDB specials (source "special") are Season 0 episodes
     episode: int | None = None
+    overview: str = ""  # TMDB description, shown to the AI for episodes and the movie itself
 
 
 class ProbeInfo(BaseModel):
@@ -97,6 +98,10 @@ class Proposal(BaseModel):
     episode_end: int | None = None  # last episode when one file holds several
     split_chapters: list[int] = []  # proposed split: 1-based chapter numbers that start a piece
     split_from: str | None = None  # this file was cut from another one
+    # mapping window (section 3f); for a TV extra, season puts it under that season's folder
+    target_folder: str | None = None  # folder relative to the title folder, "" = the title folder
+    target_name: str | None = None  # file name without extension
+    description: str = ""  # edited description; empty means TMDB's
 
 
 class TmdbVideo(BaseModel):
@@ -109,12 +114,15 @@ class Episode(BaseModel):
     number: int
     name: str = ""
     runtime_minutes: int | None = None
+    overview: str = ""
+    air_date: str = ""
 
 
 class TvSeason(BaseModel):
     number: int
     name: str = ""
     episode_count: int = 0
+    air_date: str = ""
     episodes: list[Episode] = []
 
 
@@ -133,6 +141,16 @@ class Movie(BaseModel):
     videos: list[TmdbVideo] = []
     seasons: list[TvSeason] = []
 
+    @property
+    def tmdb_url(self) -> str | None:
+        if not self.tmdb_id:
+            return None
+        return f"https://www.themoviedb.org/{'tv' if self.kind == 'tv' else 'movie'}/{self.tmdb_id}"
+
+    def episode(self, season: int, number: int) -> Episode | None:
+        return next((e for s in self.seasons if s.number == season for e in s.episodes
+                     if e.number == number), None)
+
     def episodes(self, seasons: list[int]) -> list[Episode]:
         return [e for s in self.seasons if s.number in seasons for e in s.episodes]
 
@@ -143,16 +161,18 @@ class AiResult(BaseModel):
     category: Category  # type: ignore[valid-type]
     confidence: float
     reason: str = Field(max_length=200)
+    season: int | None = None  # TV: the season an extra belongs to; None = the whole show
 
 
 class PlanItem(BaseModel):
     source: str
     destination: str
-    kind: Literal["main", "extra", "episode", "artwork"]
+    kind: Literal["main", "extra", "episode", "artwork", "metadata"]
     size: int
     state: Literal["new", "already_present", "renamed", "conflict"] = "new"
     note: str = ""
     proposal_path: str | None = None
+    content: str | None = None  # metadata (.nfo): text written instead of copying source
 
 
 class ActivityEntry(BaseModel):
@@ -197,6 +217,14 @@ class Session(BaseModel):
     step: int = 0
     kind: Literal["movie", "tv"] = "movie"
     tv_seasons: list[int] = [1]
+    tv_seasons_source: Literal["name", "ai", "user"] = "name"  # who chose tv_seasons
+    overview_override: str | None = None
+    folder_override: str | None = None  # title folder name typed in the mapping window
+
+    def effective_overview(self) -> str:
+        if self.overview_override is not None:
+            return self.overview_override
+        return self.movie.overview if self.movie else ""
 
     def effective_title(self) -> str:
         if self.title_override:

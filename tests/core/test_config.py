@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from disc_extras_namer.core import config
 
@@ -38,8 +39,9 @@ def test_bad_field_falls_back_to_default(isolated_app):
 
 def test_prompt_created_on_first_run_with_version(isolated_app):
     version, body = config.load_prompt()
-    assert version == 2
-    assert body.startswith("You identify bonus features")
+    assert version == 4
+    assert body.startswith("You identify files ripped from a movie or TV disc")
+    assert "[TMDB episode]" in body and "[the movie]" in body
     assert "numbering is added later" in body
     assert (isolated_app / "system_prompt.txt").exists()
 
@@ -53,3 +55,25 @@ def test_older_edited_prompt_gets_new_default_beside_it(isolated_app):
     (isolated_app / "system_prompt.txt").write_text("# version: 1\nOld")
     assert config.load_prompt() == (1, "Old")
     assert (isolated_app / "system_prompt.new.txt").exists()
+
+
+def test_unedited_old_prompt_is_upgraded_in_place_edited_one_is_kept(tmp_path):
+    from disc_extras_namer.core import config
+    old = (Path(__file__).parents[1] / "fixtures" / "system_prompt_v2.txt").read_text(encoding="utf-8")
+    path = tmp_path / "system_prompt.txt"
+    path.write_text(old, encoding="utf-8")
+    version, body = config.load_prompt(path)
+    assert version == 4 and "[TMDB episode]" in body and not (tmp_path / "system_prompt.new.txt").exists()
+    path.write_text(old + "\n- My own rule.", encoding="utf-8")
+    version, body = config.load_prompt(path)
+    assert version == 2 and "My own rule" in body
+    assert (tmp_path / "system_prompt.new.txt").exists()
+
+
+def test_unedited_v3_prompt_is_upgraded_too(tmp_path):
+    from disc_extras_namer.core import config
+    old = (Path(__file__).parents[1] / "fixtures" / "system_prompt_v3.txt").read_text(encoding="utf-8")
+    path = tmp_path / "system_prompt.txt"
+    path.write_text(old, encoding="utf-8")
+    version, body = config.load_prompt(path)
+    assert version == 4 and "season (TV shows only" in body

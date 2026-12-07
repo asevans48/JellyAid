@@ -1,6 +1,7 @@
 """Settings, secrets (keyring) and the editable system prompt."""
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from importlib import resources
@@ -41,6 +42,7 @@ class Settings(BaseModel):
     save_backdrop: bool = False
     save_logo: bool = False
     add_tmdb_id: bool = True
+    write_nfo: bool = True  # section 3f: Jellyfin .nfo files with titles and descriptions
     disc_reader: Literal["auto", "makemkv", "builtin", "ask"] = "auto"
 
 
@@ -101,6 +103,9 @@ def load_secrets() -> None:
 # --- system prompt ---------------------------------------------------------
 
 _VERSION = re.compile(r"^#\s*version\s*:\s*(\d+)\s*$", re.IGNORECASE)
+# sha256 of earlier shipped defaults (whole file, stripped): an unedited copy is upgraded in place
+SHIPPED_PROMPTS = {"b22cc6c641b12a08250415845a8921b872d5f244fb6a38595a6b215c83ef6279",  # v2
+                   "71a887a77532c9c575c92ffb2253025defddf24c8143870fdd16693a92e5265d"}  # v3
 
 
 def default_prompt_text() -> str:
@@ -127,8 +132,14 @@ def load_prompt(path: Path | None = None) -> tuple[int, str]:
     if not path.exists():
         atomic.write_text(path, default)
         return parse_prompt(default)
-    user_version, body = parse_prompt(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")
+    user_version, body = parse_prompt(text)
     default_version, _ = parse_prompt(default)
+    if default_version > user_version and \
+            hashlib.sha256(text.strip().encode()).hexdigest() in SHIPPED_PROMPTS:
+        atomic.write_text(path, default)
+        log.info("Upgraded the unedited system prompt from v%s to v%s", user_version, default_version)
+        return parse_prompt(default)
     if default_version > user_version:
         atomic.write_text(path.with_name("system_prompt.new.txt"), default)
         log.info("A newer default prompt (v%s) was saved beside the edited one (v%s)",

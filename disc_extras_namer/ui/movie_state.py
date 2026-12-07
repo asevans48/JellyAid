@@ -195,16 +195,37 @@ class MovieState(QObject):
         if kind == "tv":
             guess = naming.guess_season(s.disc.disc_name if s.disc else "",
                                         s.disc.volume_label if s.disc else "", self.staging.name)
-            s.tv_seasons = [guess or 1]
+            s.tv_seasons, s.tv_seasons_source = [guess or 1], "name"
         s.log("movie", "Switched to TV show" if kind == "tv" else "Switched to movie")
         self.touch("movie")
 
-    def set_tv_seasons(self, seasons: list[int]) -> None:
-        if sorted(seasons) == sorted(self.session.tv_seasons):
+    def set_tv_seasons(self, seasons: list[int], source: str = "user") -> None:
+        """The user's choice (decision 63): Analyze's AI guess no longer replaces it."""
+        if sorted(seasons) == sorted(self.session.tv_seasons) and \
+                self.session.tv_seasons_source == source:
             return
         self.session.tv_seasons = sorted(seasons)
+        self.session.tv_seasons_source = source
         self.session.log("movie", "Seasons on this disc: " +
                          ", ".join(str(n) for n in self.session.tv_seasons))
+        self.touch("movie")
+
+    def set_project(self, title: str, year: int | None, overview: str,
+                    seasons: list[int] | None = None) -> None:
+        """The project card's Edit dialog (decision 64)."""
+        s = self.session
+        if s.movie is None:
+            self.set_movie(Movie(kind=s.kind, title=title, year=year))
+        elif (title, year) != (s.effective_title(), s.effective_year()):
+            self.set_title_override(title, year)
+        movie_text = s.movie.overview if s.movie else ""
+        new = None if overview == movie_text else overview
+        if new != s.overview_override:
+            s.overview_override = new
+            s.log("title", "Description edited" if new is not None else
+                  "Description reset to TMDB's")
+        if seasons and s.kind == "tv" and sorted(seasons) != sorted(s.tv_seasons):
+            self.set_tv_seasons(seasons)
         self.touch("movie")
 
     def set_title_override(self, title: str | None, year: int | None) -> None:

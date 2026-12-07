@@ -75,7 +75,7 @@ class RuntimeMatch:
 
 def window(candidate: Candidate, tol: Tolerance) -> tuple[float, float] | None:
     rt = candidate.runtime_seconds
-    if rt is None or candidate.source == "tmdb":
+    if rt is None or candidate.source in ("tmdb", "episode", "feature"):  # see decisions 49, 57
         return None
     t = tol.for_runtime(rt)
     if candidate.precision == "min":

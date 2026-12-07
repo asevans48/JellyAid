@@ -63,6 +63,8 @@ disc_extras_namer/          the application package
     matching.py             runtime matching, junk/duplicate/TV detection, conflicts, hint cleaning
     naming.py               sanitize, folder and file names, versions, series numbering
     library.py              plan building, checks, copy/move, artwork, undo
+    folders.py              existing show/movie folders, season folders, typed folders
+    nfo.py                  Jellyfin .nfo text (section 3f)
     staging.py              staging-folder safety checks and cleanup
 
   services/                 everything that talks to an external program or server
@@ -78,13 +80,15 @@ disc_extras_namer/          the application package
   workflow/                 orchestration across core, services and discs; still Qt-free
     pipeline.py             Analyze for one movie
     jobs.py                 job queue shared by all movies
+    seasons.py              the AI's guess of a TV disc's seasons (section 3f)
+    mapping.py              mapping window rows, edits and warnings (section 3f)
 
   ui/                       the only folder that imports PySide6
-    main_window.py  sidebar.py  workspace.py  step_bar.py  poster_header.py
+    main_window.py  sidebar.py  workspace.py  step_bar.py  project_card.py
     movie_state.py  workers.py
     pages/                  source.py  movie.py  extras.py  analyze.py  review.py  apply.py
     dialogs/                settings.py  about.py  media_mode.py  image_viewer.py
-                            add_movie.py  remove_movie.py  read_disc.py
+                            add_movie.py  remove_movie.py  read_disc.py  mapping.py
     models/                 movie_list.py  file_table.py  candidate_table.py  review_table.py
                             delegates.py
 
@@ -421,6 +425,73 @@ disc correctly into what is already there (no library-wide audit, no renaming of
     in the library" when the size matches, and otherwise a conflict that asks for a version label
     or an Exclude. Nothing is overwritten.
 53. **Artwork.** Show poster, backdrop and logo go in the show folder, written only when missing.
+
+## 3e. TMDB links, descriptions, and AI matching of episodes and the movie itself (added after the build)
+
+54. **TMDB link.** The Title step accepts a pasted TMDB address (`https://www.themoviedb.org/tv/71365-battlestar-galactica`,
+    `themoviedb.org/movie/348`, or just `tv/71365`). It sets Movie or TV show from the address and
+    loads that exact title, which settles look-alikes such as the 2003 miniseries (tv/71365)
+    versus the 2004 series (tv/1972). The header shows the title's TMDB address as a link.
+55. **Descriptions.** The movie's or show's overview is shown on the Title step. Each TMDB episode
+    keeps its overview and air date; Review shows the episode's overview as the title's tooltip.
+56. **Episodes for the AI.** For a TV show the AI's numbered candidate list also holds the chosen
+    seasons' episodes, each with its code, name, runtime and overview (cut to about 200
+    characters, less for long seasons), marked `[TMDB episode]`. The system prompt (version 3)
+    says to pick an episode only when the transcript or frames fit its summary. With AI on, every
+    single-episode file goes to the AI, including those runtime and disc order already placed:
+    - AI agrees with the order: confidence goes up, the row is approved.
+    - AI disagrees with confidence 0.8 or more and the order was ambiguous (equal runtimes): the AI
+      wins, flagged for review.
+    - Otherwise the order wins and the row is flagged, with the AI's pick in the reason.
+    - Files the order left out but the AI places become episodes, flagged when below 0.8.
+    Two rows claiming one episode keep the more confident one; the other is flagged and
+    un-approved. Files holding several episodes keep the runtime match (decision 50).
+57. **The movie itself.** When a disc has two or more feature-length titles (80% of TMDB's runtime,
+    or an hour when unknown), or the longest title's runtime disagrees with TMDB, and AI is on,
+    the candidate list gains "the movie itself" with TMDB's overview, marked `[the movie]`. Each
+    feature-length file goes to the AI; those it picks become main-feature rows, the rest are
+    extras (a feature-length documentary, for example). With no pick, the longest title is used
+    and flagged.
+58. **Several versions.** Two or more main-feature rows are versions (Jellyfin multi-version,
+    decision 26). Labels are suggested: a cut name the AI read on screen (Director's Cut,
+    Extended, Unrated, Theatrical) wins; otherwise the shortest is "Theatrical Cut" and longer ones
+    (by more than 2 minutes) "Extended Cut"; equal lengths with different picture shapes are
+    "Widescreen" and "Fullscreen". Version rows are flagged for review. Without AI, other
+    feature-length titles are flagged "could be another version of the movie".
+
+## 3f. Mapping window, project card, editable titles and descriptions, AI-chosen folders (added after the build)
+
+59. **Mapping window.** Apply opens a mapping window first; files are only written from there. It
+    lists every file Apply would write: source, type, folder (relative to the title folder), file
+    name, title, description and state. Folder, file name, title and description are editable.
+    Folder and file-name edits are kept on the row as overrides (`target_folder`, `target_name`)
+    and survive a new Analyze for rows the user touched; "Reset row" drops them. The title folder
+    name is editable at the top. Warnings that do not block: a folder Jellyfin does not know (not a
+    season or extras folder), an episode name without its `SxxEyy` code, a part marker in a name
+    (decision 48). Conflicts and missing numbers still block, as before.
+60. **Titles and descriptions.** The project's title, year and description are edited from the
+    project card. Each file's description defaults to TMDB's (episode summary, movie or show
+    description). Descriptions are given to the AI, and written into Jellyfin `.nfo` files
+    (setting "Write .nfo metadata", on by default): `tvshow.nfo` in a show folder, and
+    `<file name>.nfo` beside each movie file and episode, holding title, description, year or air
+    date, season and episode, and the TMDB id. An existing `.nfo` is never overwritten. They are
+    listed in the mapping window and removed by Undo like any other file written.
+61. **Folder from the title.** The title folder is `<Title> (<Year>) [tmdbid-N]` built from the
+    (possibly edited) title. A folder already in the library with the same TMDB id is still
+    reused (decision 46); the card says so, and the mapping window can change it.
+62. **AI-chosen subfolders.** Extras already get their Jellyfin folder from the AI's category. For
+    a TV show the AI also says whether an extra belongs to the whole show (`<Show>\featurettes`)
+    or to one season (`<Show>\Season 02\featurettes`): the reply gains `season` (a number, or
+    null for the whole show). System prompt version 4.
+63. **Season guess.** For a TV show with AI on, Analyze first asks the AI (one text-only call,
+    cached) which seasons the disc holds, from the disc and folder names, the files' count and
+    runtimes, and the show's season list with episode counts and years. The answer replaces the
+    name-based guess (decision 44) unless the user chose the seasons; missing episode lists are
+    fetched from TMDB. The card shows who chose: from the name, by the AI, or by you.
+64. **Project card.** Replaces the poster header: poster, title and year, Movie or TV show, the
+    TMDB id (selectable, with Copy and a link to the TMDB page), the description, and for a show
+    the number of seasons and episodes, and the season(s) on this disc with their episode counts.
+    "Edit…" changes title, year, description and (TV) seasons.
 
 ## 4. Shared models (`models.py`)
 

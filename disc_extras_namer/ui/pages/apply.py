@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QComboBox, QHBoxLayout, QLabel, QMessageBox, QProgressBar, QPushButton, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
 
 from disc_extras_namer.core import library
 from disc_extras_namer.services import tmdb
+from disc_extras_namer.ui.dialogs.mapping import open_mapping
 from disc_extras_namer.ui.dialogs.player import release_player
 from disc_extras_namer.ui.dialogs.remove_movie import RemoveMovieDialog
 from disc_extras_namer.ui.workers import on_ui
@@ -34,10 +34,6 @@ class ApplyPage(QWidget):
         super().__init__(parent)
         self.state = None
         self.plan: transfer.Plan | None = None
-        self.poster = QLabel()
-        self.poster.setFixedSize(140, 210)
-        self.poster.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.poster.setStyleSheet("background:#222;color:#aaa")
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Destination", "Size", "Note"])
         self.tree.setColumnWidth(0, 520)
@@ -48,8 +44,10 @@ class ApplyPage(QWidget):
         self.errors.setStyleSheet("color:#b00;font-weight:600")
         self.mode = QComboBox()
         self.mode.addItems(["Copy", "Move (originals go to _processed)"])
-        self.apply_btn = QPushButton("Apply")
-        self.apply_btn.clicked.connect(self.apply)
+        self.apply_btn = QPushButton("Check mapping and apply…")
+        self.apply_btn.setToolTip("Opens the mapping window: edit folders, names, titles and "
+                                  "descriptions, then write the files")
+        self.apply_btn.clicked.connect(self.open_mapping)
         self.cancel_btn = QPushButton("Cancel")
         self.cancel_btn.clicked.connect(self.cancel)
         self.undo_btn = QPushButton("Undo last run")
@@ -59,13 +57,9 @@ class ApplyPage(QWidget):
         refresh = QPushButton("Refresh")
         refresh.clicked.connect(self.refresh)
         self.bar = QProgressBar()
-        top = QHBoxLayout()
-        top.addWidget(self.poster)
-        side = QVBoxLayout()
-        side.addWidget(self.info)
-        side.addWidget(self.errors)
-        side.addStretch()
-        top.addLayout(side, 1)
+        top = QVBoxLayout()  # the poster is on the project card above
+        top.addWidget(self.info)
+        top.addWidget(self.errors)
         row = QHBoxLayout()
         for w in (QLabel("Mode"), self.mode, self.apply_btn, self.cancel_btn, self.undo_btn,
                   self.clean_btn, refresh):
@@ -98,13 +92,6 @@ class ApplyPage(QWidget):
         self.plan = transfer.build(state.session, state.ctx.settings, root, image_lookup(state.ctx))
         check = library.check_plan(self.plan.items, root, self.plan.errors)
         self._fill_tree(root)
-        pix = QPixmap(state.entry.poster_file) if state.entry.poster_file else QPixmap()
-        if pix.isNull():
-            self.poster.setText("No poster")
-            self.poster.setPixmap(QPixmap())
-        else:
-            self.poster.setPixmap(pix.scaled(140, 210, Qt.AspectRatioMode.KeepAspectRatio,
-                                             Qt.TransformationMode.SmoothTransformation))
         free = format_size(check.free_bytes) if check.free_bytes is not None else "unknown"
         todo = [i for i in self.plan.items if i.state in ("new", "renamed")]
         lines = [f"Library: {root or '(not set: Settings > Library)'}",
@@ -131,24 +118,35 @@ class ApplyPage(QWidget):
         self.tree.addTopLevelItem(top)
         folders: dict[str, QTreeWidgetItem] = {"": top}
         planned = set()
+        def folder(parts: tuple[str, ...]) -> QTreeWidgetItem:
+            """Nested folders, e.g. Season 02/featurettes (decision 62)."""
+            key = "/".join(parts).casefold()
+            if key not in folders:
+                folders[key] = QTreeWidgetItem(folder(parts[:-1]), [parts[-1] + "/", "", ""])
+            return folders[key]
+
         for item in self.plan.items:
             rel = Path(item.destination).relative_to(movie_dir)
             planned.add(rel.as_posix().casefold())
-            parent = top
-            if len(rel.parts) > 1:
-                key = rel.parts[0]
-                if key not in folders:
-                    folders[key] = QTreeWidgetItem(top, [key + "/", "", ""])
-                parent = folders[key]
-            node = QTreeWidgetItem(parent, [rel.name, format_size(item.size), STATE_TEXT[item.state]])
+            node = QTreeWidgetItem(folder(rel.parts[:-1]), [rel.name, format_size(item.size),
+                                                            STATE_TEXT[item.state]])
             if item.state == "conflict":
                 node.setForeground(2, Qt.GlobalColor.red)
         for rel, size in sorted(self.plan.existing.items()):
             if rel not in planned:
-                parts = rel.split("/")
-                QTreeWidgetItem(folders.get(parts[0], top) if len(parts) > 1 else top,
-                                [parts[-1], format_size(size), "already there (kept)"])
+                parts = tuple(rel.split("/"))
+                QTreeWidgetItem(folder(parts[:-1]), [parts[-1], format_size(size),
+                                                     "already there (kept)"])
         self.tree.expandAll()
+
+    def open_mapping(self) -> None:
+        """Decision 59: files are only written from the mapping window."""
+        if self.state is None:
+            return
+        action = open_mapping(self.state, image_lookup(self.state.ctx), self)
+        self.refresh()
+        if action == "apply" and self.apply_btn.isEnabled():
+            self.apply()
 
     def apply(self) -> None:
         state = self.state

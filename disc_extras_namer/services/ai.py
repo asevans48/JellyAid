@@ -60,8 +60,9 @@ def result_schema() -> dict:
             "category": {"type": "string", "enum": list(CATEGORIES)},
             "confidence": {"type": "number"},
             "reason": {"type": "string", "maxLength": 200},
+            "season": {"type": ["integer", "null"]},
         },
-        "required": ["candidate_index", "title", "category", "confidence", "reason"],
+        "required": ["candidate_index", "title", "category", "confidence", "reason", "season"],
         "additionalProperties": False,
     }
 
@@ -79,6 +80,8 @@ def parse_result(text: str, candidate_count: int) -> AiResult:
     if result.candidate_index is not None and not 1 <= result.candidate_index <= candidate_count:
         result.candidate_index = None
     result.title = result.title.strip()
+    if result.season is not None and result.season < 1:
+        result.season = None
     return result
 
 
@@ -219,6 +222,14 @@ class AiClient:
                     {"role": "user", "content": json.dumps(items, ensure_ascii=False)}]
         return self._chat_validated(messages, "series_groups", ai_text.series_schema(),
                                     lambda t: ai_text.parse_series(t, ids), cancel)
+
+    def guess_seasons(self, info: dict, valid: set[int], cancel: threading.Event | None = None
+                      ) -> ai_text.SeasonGuess:
+        """Decision 63: one text-only call naming the seasons a TV disc holds."""
+        messages = [{"role": "system", "content": ai_text.SEASON_PROMPT},
+                    {"role": "user", "content": json.dumps(info, ensure_ascii=False)}]
+        return self._chat_validated(messages, "disc_seasons", ai_text.season_schema(),
+                                    lambda t: ai_text.parse_seasons(t, valid), cancel)
 
     # --- Settings "Test connection" buttons --------------------------------------
 

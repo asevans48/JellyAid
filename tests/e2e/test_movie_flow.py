@@ -48,7 +48,7 @@ def test_acceptance_2_ai_down_manual_naming_then_apply(tmp_path):
     plan = transfer.build(s, Settings(), str(tmp_path / "lib"))
     assert not plan.errors
     report, record = transfer.apply(s, plan, "m1", "copy", str(tmp_path / "rip"))
-    assert len(report.written) == 5 and not report.failed
+    assert len(report.written) == 6 and not report.failed  # 5 files and the movie's .nfo
 
 
 def test_acceptance_3_manual_title_paths(tmp_path):
@@ -95,7 +95,9 @@ def test_two_labelled_versions_and_three_categories_layout(tmp_path):
     transfer.apply(s, plan, "m1", "copy", str(tmp_path / "rip"))
     tree = sorted(k for k in snapshot(Path(plan.movie_dir)) if not k.endswith("/"))
     assert tree == ["Alien (1979) [tmdbid-348] - Extended Cut.mkv",
+                    "Alien (1979) [tmdbid-348] - Extended Cut.nfo",
                     "Alien (1979) [tmdbid-348] - Theatrical Cut.mkv",
+                    "Alien (1979) [tmdbid-348] - Theatrical Cut.nfo",
                     "deleted scenes/Deleted scenes.mkv",
                     "trailers/Teaser.mkv", "trailers/Theatrical Trailer.mkv"]
 

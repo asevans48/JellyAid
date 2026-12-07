@@ -191,3 +191,23 @@ def test_tv_details_only_fetches_requested_seasons(server, tmp_path, clock):
 
 def test_missing_season_is_empty(server, tmp_path, clock):
     assert client(server, tmp_path, clock).season(71365, 7) == []
+
+
+def test_episode_descriptions_and_air_dates(server, tmp_path, clock):
+    show = client(server, tmp_path, clock).tv_details(71365, seasons=[1])
+    first = show.episode(1, 1)
+    assert first.overview.endswith("part one.") and first.air_date == "2003-12-08"
+    assert show.episode(1, 9) is None
+    assert show.tmdb_url == "https://www.themoviedb.org/tv/71365"
+
+
+def test_parse_tmdb_links():
+    p = tmdb.parse_tmdb_url
+    assert p("https://www.themoviedb.org/tv/71365-battlestar-galactica?language=en-US") == ("tv", 71365)
+    assert p("https://www.themoviedb.org/tv/71365/season/1") == ("tv", 71365)
+    assert p("themoviedb.org/movie/348-alien") == ("movie", 348)
+    assert p("tv/71365") == ("tv", 71365) and p(" movie:348") == ("movie", 348)
+    assert p("https://www.imdb.com/title/tt0078748/") is None and p("Alien 1979") is None
+    from disc_extras_namer.core.models import Movie
+    assert Movie(title="Alien", tmdb_id=348).tmdb_url == "https://www.themoviedb.org/movie/348"
+    assert Movie(title="Alien").tmdb_url is None

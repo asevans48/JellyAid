@@ -231,3 +231,62 @@ def test_episode_already_in_library_under_another_title():
     assert by_src["b.mkv"].state == "conflict" and "version label" in by_src["b.mkv"].note
     assert by_src["c.mkv"].state == "new"
     assert by_src["c.mkv"].destination.endswith("BSG (2003) - S01E02 - Night 2 - Widescreen.mkv")
+
+
+def test_season_extras_go_under_the_season_folder_for_tv_only():
+    props = [Proposal(path="a.mkv", role="extra", category="featurettes", title="Look",
+                      approved=True, season=2),
+             Proposal(path="b.mkv", role="extra", category="featurettes", title="Show Look",
+                      approved=True)]
+    files = files_for(props)
+    tv = library.build_plan(folder_name="BSG", library_root="/tv", proposals=props, files=files,
+                            show_prefix="BSG (2003)", season_dirs={2: "Season 2"})
+    assert [i.destination for i in tv] == ["/tv/BSG/featurettes/Show Look.mkv",
+                                           "/tv/BSG/Season 2/featurettes/Look.mkv"]
+    movie = library.build_plan(folder_name="M", library_root="/m", proposals=props, files=files)
+    assert all(i.destination.startswith("/m/M/featurettes/") for i in movie)
+
+
+def test_mapping_overrides_win_and_are_made_safe():
+    props = [Proposal(path="a.mkv", role="main", approved=True, target_name="My: Cut",
+                      target_folder=""),
+             Proposal(path="b.mkv", role="extra", category="trailers", title="T", approved=True,
+                      target_folder="..\\Specials/../Bits", target_name="Teaser?"),
+             _ep("c.mkv", 1, 1, "Night")]
+    props[2].target_folder = "Season 01/Extended"
+    existing = {"season 01/bsg (2003) - s01e01 - other.mkv": 10}
+    items = library.build_plan(folder_name="BSG", library_root="/tv", proposals=props,
+                               files=files_for(props), existing=existing,
+                               show_prefix="BSG (2003)")
+    by_src = {i.source: i for i in items}
+    assert by_src["a.mkv"].destination == "/tv/BSG/My - Cut.mkv"
+    assert by_src["b.mkv"].destination == "/tv/BSG/Specials/Bits/Teaser.mkv"
+    c = by_src["c.mkv"]  # an edited episode is not compared with the season folder's files
+    assert c.destination == "/tv/BSG/Season 01/Extended/BSG (2003) - S01E01 - Night.mkv"
+    assert c.state == "new"
+
+
+def test_metadata_items_are_written_and_undone_but_never_moved(tmp_path):
+    rip = tmp_path / "rip"
+    src = write(rip / "t00.mkv", b"MOVIE")
+    lib = tmp_path / "lib"
+    nfo_item = library.PlanItem(source="", destination=str(lib / "M" / "M.nfo"), kind="metadata",
+                                size=4, content="<x/>")
+    items = [library.PlanItem(source=str(src), destination=str(lib / "M" / "M.mkv"), kind="main",
+                              size=5, proposal_path=str(src)), nfo_item]
+    report = library.apply_plan(items, mode="move", staging_folder=str(rip),
+                                undo_path=tmp_path / "u.json", run_id="r")
+    assert not report.failed
+    assert (lib / "M" / "M.nfo").read_text() == "<x/>"
+    assert sorted(p.name for p in (rip / "_processed").iterdir()) == ["t00.mkv"]
+    undo = library.undo_run(tmp_path / "u.json")
+    assert len(undo.removed) == 2 and not (lib / "M").exists()
+
+
+def test_metadata_never_overwrites(tmp_path):
+    dest = write(tmp_path / "M" / "M.nfo", b"mine")
+    item = library.PlanItem(source="", destination=str(dest), kind="metadata", size=4,
+                            content="<x/>")
+    report = library.apply_plan([item], mode="copy", staging_folder=str(tmp_path),
+                                undo_path=tmp_path / "u.json", run_id="r")
+    assert report.failed and dest.read_bytes() == b"mine"

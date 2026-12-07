@@ -100,3 +100,30 @@ Dev machine: macOS, Python 3.12, ffmpeg 8.1.1 (Homebrew; built without libdvdnav
 | Real `mkvmerge --split chapters:N` on a real MKV: pieces named `-001`, `-002`, exit codes, `#GUI#progress` lines | OUTSTANDING (needs MKVToolNix and a real rip; the Mac has no mkvmerge) |
 | Jellyfin scans the result: episodes in `Season 01`, specials in `Season 00`, no two episodes joined, the reused `[tmdbid-71365]` folder identified | OUTSTANDING (needs the Jellyfin server) |
 | Episode alignment on a real multi-episode season disc | OUTSTANDING (needs a real season disc) |
+
+## Section 3e: TMDB links, descriptions, AI matching of episodes and the movie (added 2026-12-06)
+
+| Check | Status |
+|---|---|
+| TMDB address parsing, episode overviews and air dates, header link, Title-step description, Review tooltips | DONE 2026-12-06 (Mac, fakes) |
+| AI places disc-2 episodes by plot summary where runtimes are all equal; agreement approves; AI failure keeps disc order (`tests/workflow/test_reference.py`, fake AI) | DONE 2026-12-06 (Mac) |
+| AI tells the theatrical cut, a director's cut and a feature-length documentary apart; labels suggested (fake AI) | DONE 2026-12-06 (Mac) |
+| Unedited v2 system prompt upgraded in place to v3; edited prompts kept | DONE 2026-12-06 (Mac) |
+| The real `vision` model picks the right episode from summaries plus transcript on a real season disc | OUTSTANDING (needs the API key and a real season disc) |
+| The real model reads cut names ("Director's Cut") from title cards on a real two-version disc | OUTSTANDING (needs a real disc) |
+| Request size with a 20+ episode season's summaries stays within the router's context limit | OUTSTANDING (needs the router) |
+
+## Section 3f: mapping window, project card, editable titles and descriptions, AI-chosen folders (added 2026-12-06)
+
+| Check | Status |
+|---|---|
+| Mapping window: folder, name, title and description edits, Season/extras folders set season and type, warnings, Reset row, title folder, Cancel leaves the session untouched, only changed fields merged back (`tests/workflow/test_mapping.py`, `tests/ui/test_mapping.py`) | DONE 2026-12-06 (Mac, fakes) |
+| Writing from the mapping window: typed folder and name used, `.nfo` holds the edited title and description (`tests/ui/test_mapping.py`) | DONE 2026-12-06 (Mac) |
+| `.nfo` files: movie, tvshow, episode; never over an existing one; never moved to `_processed`; removed by Undo; setting off writes none (`tests/core/test_nfo.py`, `tests/core/test_library.py`) | DONE 2026-12-06 (Mac) |
+| Season-level extras under `Season NN/<category>` for TV only; the AI's `season` ignored for movies (fake AI) | DONE 2026-12-06 (Mac) |
+| AI season guess: used and cached, missing episode lists fetched, a choice the user made never replaced, bad answers ignored (`tests/workflow/test_seasons.py`, fake AI) | DONE 2026-12-06 (Mac) |
+| Project card: TMDB id and Copy, link, description, season and episode counts, who chose the season, reused folder; Edit dialog (`tests/ui/test_mapping.py`) | DONE 2026-12-06 (Mac) |
+| Unedited v3 system prompt upgraded in place to v4 | DONE 2026-12-06 (Mac) |
+| Jellyfin reads the `.nfo` files: edited titles and descriptions shown, the movie and show still matched by the TMDB id, season extras shown under their season | OUTSTANDING (needs the Jellyfin server) |
+| The real `vision` model fills `season` sensibly for season featurettes, and the season guess is right on real disc names | OUTSTANDING (needs the API key and real discs) |
+| The mapping window on Windows 11 at 125–150 % scaling: column widths, cell editing, the ✎ mark | OUTSTANDING (needs the Windows PC) |

@@ -53,7 +53,8 @@ def test_apply_page_writes_library_then_undo(qapp, tmp_path):
     wait_for(qapp, lambda: state.job_status is None and state.session.runs)
     movie = lib / "Alien (1979)"
     assert sorted(k for k in snapshot(movie) if not k.endswith("/")) == [
-        "Alien (1979).mkv", "behind the scenes/Making Of.mkv", "trailers/Trailer.mkv"]
+        "Alien (1979).mkv", "Alien (1979).nfo", "behind the scenes/Making Of.mkv",
+        "trailers/Trailer.mkv"]
     assert state.status() == "Done"
     page.refresh()
     assert not page.apply_btn.isEnabled()  # everything is already there

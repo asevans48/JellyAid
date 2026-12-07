@@ -13,6 +13,7 @@ real captures when available and fix whatever the tests then show.
 | `makemkv/info_bluray.txt` | SYNTHETIC: as above, with segment maps, a play-all title and playlist obfuscation |
 | `makemkv/drives.txt` | SYNTHETIC: `DRV:` lines for two drives |
 | `ffmpeg/demuxers.txt`, `ffmpeg/protocols.txt` | SYNTHETIC: excerpts in the shape of `ffmpeg -demuxers` / `-protocols` output |
+| `system_prompt_v2.txt` | The shipped version 2 system prompt, to test the in-place upgrade of an unedited copy |
 | `extras_lists/*.txt` | Typical DVDCompare / Blu-ray.com paste formats |
 
 Fake media (tiny JPEG, WAV, ffprobe JSON) is built in code in `tests/fakes/`.

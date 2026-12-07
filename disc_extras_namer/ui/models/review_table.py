@@ -70,6 +70,20 @@ class ReviewTableModel(QAbstractTableModel):
                         "conflict": " (CONFLICT)"}.get(item.state, "")
                 self.names[item.proposal_path] = rel + note
 
+    def episode_overview(self, p) -> str | None:
+        """Decision 55: TMDB's description of the episode(s), as the title's tooltip."""
+        show = self.state.session.movie
+        if not show or p.season is None or p.episode is None:
+            return None
+        parts = []
+        for n in range(p.episode, (p.episode_end or p.episode) + 1):
+            e = show.episode(p.season, n)
+            if e and (e.overview or e.name):
+                head = f"{naming.episode_code(p.season, n)} {e.name}".strip()
+                date = f" ({e.air_date})" if e.air_date else ""
+                parts.append(f"{head}{date}\n{e.overview}".strip())
+        return "\n\n".join(parts) or None
+
     def prop(self, row: int):
         return self.state.session.proposals[self.rows[row]]
 
@@ -114,6 +128,8 @@ class ReviewTableModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.ForegroundRole and p.role == "skip":
             return QColor("#888")
         if role == Qt.ItemDataRole.ToolTipRole:
+            if col == C_TITLE and p.role == "episode":
+                return self.episode_overview(p)
             return {C_REASON: p.reason, C_FILE: p.path, C_NAME: self.names.get(p.path)}.get(col)
         if role not in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
             return None

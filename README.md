@@ -81,8 +81,22 @@ name by hand in Review.
    **Open in system player** hands the file to your usual player if one will not play here.
 3. **Title**: choose **Movie** or **TV show or miniseries**, then pick the TMDB match (the folder
    name is used as the search), or type the title and year by hand. For a show, tick the seasons
-   on this disc (guessed from names like `S2` or `Season 2`). You can edit the title at any time
-   from the header.
+   on this disc (guessed from names like `S2` or `Season 2`). You can also paste the title's
+   TMDB address (for example `https://www.themoviedb.org/tv/71365`) to pick that exact movie or
+   show. TMDB's description is shown.
+
+   From here on a **project card** sits above every step: poster, title and year, Movie or TV
+   show, the **TMDB id** (with **Copy** and an **Open on TMDB** link), the description, and the
+   library folder (and whether an existing one is reused). For a show it also gives the number
+   of seasons and episodes on TMDB and the season(s) on this disc with their episode counts.
+   **Edit…** changes the title, year, description and, for a show, the seasons. The library
+   folder is built from the title you set: `Title (Year) [tmdbid-N]`.
+
+   Seasons: the app first guesses them from names like `S2` or `Season 2`. With AI on, Analyze
+   then asks the AI, which also weighs the number and length of the files against each season's
+   episode count; its answer is used and the missing episode lists are fetched from TMDB. Once
+   you tick seasons on the Title step or set them with **Edit…**, your choice is kept and the AI
+   no longer changes it. The card says who chose: the disc name, the AI, or you.
 4. **Extras**: paste the extras list from DVDCompare or Blu-ray.com. Runtimes like `(7:05)`,
    `12m 30s` or `2 min` are understood. TMDB's own videos are added as extra candidates.
 5. **Analyze**: runs in the background through a shared queue (one Analyze at a time across
@@ -92,6 +106,13 @@ name by hand in Review.
    name shown while you step through them. Change anything, **Exclude** files you do not want (previews, warnings), set version labels on
    the main feature (Widescreen, Fullscreen, Extended Cut…), and approve. Parts of one series are
    numbered: *Making Of A Scene*, *Making Of A Scene 2*, *Making Of A Scene 3*.
+
+   With AI on, the AI also sees TMDB's descriptions. For a show it gets every episode's plot
+   summary and checks each episode file against them, which settles discs where all episodes run
+   the same length. For a movie with several long titles it gets the film's description and
+   picks out the movie itself, including several versions of it (Theatrical Cut, Director's Cut,
+   Widescreen/Fullscreen), from feature-length documentaries. Version labels are suggested and
+   flagged for you to check. Hover over an episode title in Review to read its TMDB summary.
 
    For a TV show, files are matched to episodes by runtime and disc order, and the episode code
    (`S01E03`, or `S01E01-E02` for a file holding two) can be typed in the Category / Episode
@@ -106,7 +127,28 @@ name by hand in Review.
    TV Shows\BattleStar Galactica (2003) [tmdbid-71365]\Season 01\Battlestar Galactica (2003) - S01E02 - Night 2.mkv
    TV Shows\BattleStar Galactica (2003) [tmdbid-71365]\Season 00\Battlestar Galactica (2003) - S00E01 - The Lowdown.mkv
    ```
-7. **Apply**: shows the destination tree, size and free space, then copies (or moves) the files.
+   For a show, the AI also says whether each extra is about the whole show or about one season:
+   a season's featurette goes to `Season 02\featurettes`, a show-wide one to `featurettes`.
+7. **Apply**: shows the destination tree, size and free space. **Check mapping and apply…** opens
+   the **mapping window**, which lists every file that would be written: source file, type,
+   folder, file name, title, description and state. Double-click a cell to change it:
+   - **Folder**: typing a season or extras folder (`Season 02/featurettes`, `trailers`) sets that
+     season and type; anything else is used as typed.
+   - **File name**: your own name. Clear it to go back to the automatic one.
+   - **Title** and **Description**: for the movie row these are the project's own.
+   - **Title folder** (at the top): rename the movie or show folder.
+   Yellow cells warn about names Jellyfin may misread, for example an episode without its
+   `S01E03` code or a movie file outside the title folder. They do not stop you. Edited names
+   are marked ✎ and survive a new Analyze; **Reset row** drops them. **Write to library** copies
+   (or moves) the files; **Save without writing** keeps the edits for later; **Cancel** forgets
+   them.
+
+   Titles and descriptions are written as Jellyfin `.nfo` files: `tvshow.nfo` in a show folder,
+   and one beside each movie file and episode. They are listed in the mapping window, never
+   replace an `.nfo` already there, and are removed by Undo. Turn them off in Settings > Library
+   (*Write .nfo files*). Jellyfin prefers what an `.nfo` says over its online metadata, so your
+   edits stick.
+
    Nothing in the library is ever overwritten. **Undo last run** removes exactly what that run
    wrote. **Clean up staging** frees the space afterwards.
 8. **Remove from project…** (sidebar): asks two questions, *delete the staging files?* and

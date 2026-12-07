@@ -79,3 +79,42 @@ def test_movie_plan_reuses_existing_folder_name(tmp_path):
     (tmp_path / "alien (1979)").mkdir()
     plan = transfer.build(session(), Settings(), str(tmp_path))
     assert plan.movie_dir == str(tmp_path / "alien (1979)")
+
+
+def test_folder_comes_from_the_edited_title_unless_typed_or_already_there(tmp_path):
+    s = session()
+    s.title_override = "Alien: Director's Cut"
+    assert transfer.folder_source(s, Settings(), "") == (
+        "Alien - Director's Cut (1979) [tmdbid-348]", "new")
+    (tmp_path / "Old Alien Folder [tmdbid-348]").mkdir()
+    assert transfer.folder_source(s, Settings(), str(tmp_path)) == (
+        "Old Alien Folder [tmdbid-348]", "existing")
+    s.folder_override = "My Alien?"
+    assert transfer.folder_source(s, Settings(), str(tmp_path)) == ("My Alien", "typed")
+    assert transfer.folder_name(s, Settings(), str(tmp_path)) == "My Alien"
+
+
+def test_descriptions_default_to_tmdb_and_edits_win():
+    from disc_extras_namer.core.models import Episode, TvSeason
+    s = session(Movie(tmdb_id=1, title="Show", kind="tv", overview="About the show",
+                      seasons=[TvSeason(number=1, episodes=[Episode(season=1, number=2,
+                                                                    overview="Ep two")])]))
+    ep = Proposal(path="e.mkv", role="episode", season=1, episode=2)
+    main = s.proposals["C:/rip/t00.mkv"]
+    extra = s.proposals["C:/rip/t01.mkv"]
+    assert [transfer.file_description(p, s) for p in (ep, main, extra)] == \
+        ["Ep two", "About the show", ""]
+    s.overview_override = "Mine"
+    ep.description = "My episode"
+    assert [transfer.file_description(p, s) for p in (ep, main)] == ["My episode", "Mine"]
+
+
+def test_movie_nfo_uses_the_edited_title_and_description(tmp_path):
+    s = session()
+    s.title_override, s.overview_override = "Alien (Remastered)", "Edited plot"
+    plan = transfer.build(s, Settings(), str(tmp_path))
+    meta = [i for i in plan.items if i.kind == "metadata"]
+    assert len(meta) == 1 and meta[0].destination.endswith(
+        "Alien (Remastered) (1979) [tmdbid-348].nfo")
+    assert "<title>Alien (Remastered)</title>" in meta[0].content
+    assert "<plot>Edited plot</plot>" in meta[0].content

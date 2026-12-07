@@ -20,7 +20,7 @@ from disc_extras_namer.services import ai as ai_mod
 from disc_extras_namer.services import ai_text, media
 from disc_extras_namer.utils import atomic
 from disc_extras_namer.utils.text import format_duration, natural_key
-from disc_extras_namer.workflow import series, tv
+from disc_extras_namer.workflow import reference, seasons, series, tv
 
 log = logging.getLogger(__name__)
 GREEN = 0.8
@@ -45,6 +45,7 @@ class PipelineDeps:
     on_status: Callable[[str, str], None] = lambda path, text: None
     on_progress: Callable[[int, int, str], None] = lambda done, total, text: None
     scene_budget: float = media.SCENE_BUDGET
+    fetch_season: seasons.FetchSeason | None = None  # TMDB episode list of one season
 
 
 @dataclass
@@ -55,6 +56,8 @@ class AnalyzeResult:
     warning: str | None = None
     tv_season: bool = False
     ai_calls: int = 0
+    features: list[str] = field(default_factory=list)  # feature-length titles for the AI to check
+    seasons: seasons.SeasonChoice | None = None  # the AI's season guess (decision 63)
 
 
 def fingerprint(f: MediaFile) -> str:
@@ -66,8 +69,10 @@ def ai_cache_key(f: MediaFile, session: Session, prompt_version: int, model: str
     movie = session.movie
     movie_key = movie.tmdb_id if movie and movie.tmdb_id else [session.effective_title(),
                                                                 session.effective_year()]
-    cands = [[c.title, c.runtime_seconds, c.precision, c.source] for c in session.candidates]
-    raw = json.dumps([f.path, f.size, f.mtime, prompt_version, model, movie_key, cands])
+    cands = [[c.title, c.runtime_seconds, c.precision, c.source, c.overview]
+             for c in session.candidates]
+    about = [session.effective_overview(), session.tv_seasons if session.kind == "tv" else None]
+    raw = json.dumps([f.path, f.size, f.mtime, prompt_version, model, movie_key, cands, about])
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -81,7 +86,14 @@ def analyze(session: Session, deps: PipelineDeps, cancel: threading.Event) -> An
         result.log.append(("analyze", "Stopped: this disc looks like a TV season. On the Title "
                                       "step choose TV show, then analyze again"))
         return result
-    s.candidates = s.candidates + tv.specials(s)
+    if s.kind == "tv" and deps.ai is not None and s.tv_seasons_source != "user":
+        choice = seasons.guess(s, durations, deps.ai, deps.cache_dir, deps.vision_model,
+                               deps.fetch_season, cancel)
+        if choice is not None:
+            seasons.apply_choice(s, choice)
+            result.seasons = choice
+            result.log.append(("analyze", seasons.describe(choice)))
+    s.candidates = s.candidates + tv.specials(s) + reference.episode_candidates(s)
     keep = {p: prop for p, prop in s.proposals.items()
             if (prop.source == "manual" or prop.applied_name) and p in {f.path for f in s.files}}
     props: dict[str, Proposal] = dict(keep)
@@ -94,6 +106,11 @@ def analyze(session: Session, deps: PipelineDeps, cancel: threading.Event) -> An
     candidates = [c for c in s.candidates if c.id not in {p.candidate_id for p in keep.values()}]
     extras = {p: d for p, d in free.items() if p not in props}
     matches, needs_ai = matching.match_runtimes(extras, candidates, deps.tolerance)
+    # decision 56: with AI on, single episodes placed by runtime and order are checked too
+    priors = {p: prop for p, prop in props.items()
+              if deps.ai is not None and p not in keep and prop.role == "episode"
+              and prop.source == "runtime" and prop.season and prop.episode_end is None}
+    needs_ai = sorted(set(needs_ai) | set(priors), key=natural_key)
     by_id = {c.id: c for c in s.candidates}
     for path, m in matches.items():
         c = by_id[m.candidate_id]
@@ -113,6 +130,18 @@ def analyze(session: Session, deps: PipelineDeps, cancel: threading.Event) -> An
     result.log.append(("analyze", f"{len(matches)} extras matched by runtime; "
                                   f"{len(needs_ai)} need AI or manual naming"))
     _identify_all(s, needs_ai, durations, props, result, deps, cancel)
+    for path, prior in priors.items():
+        props[path] = reference.reconcile_episode(prior, props[path])
+    if reference.resolve_episode_claims(props):
+        result.log.append(("analyze", "Some files matched the same episode: flagged for review"))
+    files = {f.path: f for f in s.files}
+    if result.features:
+        line = reference.finish_features(props, result.features, files, s.effective_title())
+        if line:
+            result.log.append(("analyze", line))
+    elif s.kind != "tv":
+        reference.other_versions(free, props, reference.feature_paths(
+            free, s.movie.runtime_minutes if s.movie else None))
     _thumbnails(s.files, deps, cancel)
     diffs = {p: m.diff for p, m in matches.items()}
     flagged = matching.resolve_conflicts(list(props.values()), diffs)
@@ -149,6 +178,12 @@ def _classify(s: Session, free: dict[str, float], props: dict[str, Proposal],
     if s.kind != "tv" and not any(p.role == "main" for p in props.values()):
         main, warning = matching.pick_main_feature(free, movie.runtime_minutes if movie else None)
         result.warning = warning
+        features = reference.feature_paths(free, movie.runtime_minutes if movie else None)
+        if deps.ai is not None and (len(features) >= 2 or (warning and main)):
+            # decision 57: let the AI tell the movie (and its versions) from long extras
+            result.features = features or [main]
+            s.candidates = s.candidates + [reference.feature_candidate(s)]
+            main = None
         if main:
             obfuscated = bool(s.disc and any(t.get("obfuscated") for t in s.disc.titles))
             props[main] = Proposal(
@@ -259,16 +294,23 @@ def _identify_one(f: MediaFile, duration: float, s: Session, prompt: str, deps: 
         movie_title=s.effective_title(), year=s.effective_year(), runtime_seconds=duration,
         chapter_count=probe.chapter_count if probe else 0,
         audio_languages=probe.audio_languages if probe else [],
-        transcript=ai_text.cap_transcript(transcript), candidates=s.candidates)
+        transcript=ai_text.cap_transcript(transcript), candidates=s.candidates, kind=s.kind,
+        overview=s.effective_overview(), seasons=[n for n in s.tv_seasons if n != 0])
     return deps.ai.identify(frames, ctx, prompt, cancel)
 
 
 def _from_ai(path: str, res: AiResult, s: Session) -> Proposal:
     cand = s.candidates[res.candidate_index - 1] if res.candidate_index else None
+    if cand is not None and cand.source == "episode":
+        return reference.episode_from_ai(path, res, cand, tv.episode_titles(s.movie))
+    if cand is not None and cand.source == "feature":
+        return reference.feature_from_ai(path, res, s)
     if cand is not None and cand.source == "special":
         return tv.special_proposal(path, cand, res.confidence, "ai",
                                    f"{res.reason} (TMDB special S00E{cand.episode:02d})")
-    return Proposal(path=path, role="extra", category=res.category, title=res.title,
+    known = {x.number for x in s.movie.seasons} if s.movie and s.movie.seasons else set(s.tv_seasons)
+    season = res.season if s.kind == "tv" and res.season in known and res.season != 0 else None
+    return Proposal(path=path, role="extra", category=res.category, title=res.title, season=season,
                     confidence=res.confidence, source="ai", reason=res.reason,
                     candidate_id=cand.id if cand else None, approved=res.confidence >= GREEN,
                     status="ok" if res.confidence >= GREEN else "needs_review")

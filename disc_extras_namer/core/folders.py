@@ -76,3 +76,10 @@ def real_case(base: PurePath, rel: str) -> str:
         parts.append(match)
         here = here / match
     return "/".join(parts)
+
+
+def clean_rel_folder(text: str | None) -> str:
+    """A folder typed by the user, relative to the title folder: safe parts joined with '/'."""
+    from disc_extras_namer.core.naming import sanitize_name
+    parts = [p.strip() for p in (text or "").replace("\\", "/").split("/")]
+    return "/".join(sanitize_name(p) for p in parts if p and p not in (".", ".."))

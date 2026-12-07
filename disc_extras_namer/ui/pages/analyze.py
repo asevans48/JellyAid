@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from disc_extras_namer.core.matching import Tolerance
 from disc_extras_namer.utils import paths
-from disc_extras_namer.workflow import pipeline
+from disc_extras_namer.workflow import pipeline, seasons
 from disc_extras_namer.workflow.jobs import Job, JobError
 from disc_extras_namer.ui.dialogs.media_mode import ask_media_mode
 from disc_extras_namer.ui.workers import ask_on_ui, on_ui
@@ -32,6 +32,9 @@ def start_analyze(state, parent=None) -> Job | None:
         tolerance=Tolerance(s.tolerance_seconds, s.tolerance_percent),
         min_seconds=s.min_title_seconds, vision_model=s.vision_model)
     snapshot = state.session.model_copy(deep=True)
+    movie, client = snapshot.movie, ctx.tmdb()
+    if snapshot.kind == "tv" and movie and movie.tmdb_id and client is not None:
+        deps.fetch_season = lambda n: client.season(movie.tmdb_id, n, movie.runtime_minutes)
 
     def status(path: str, text: str) -> None:
         def apply():
@@ -89,6 +92,8 @@ def merge_result(state, result: pipeline.AnalyzeResult) -> None:
         if new and new.size == f.size and new.mtime == f.mtime:
             f.probe = new.probe or f.probe
             f.thumbs = new.thumbs or f.thumbs
+    if result.seasons is not None and s.kind == "tv" and seasons.apply_choice(s, result.seasons):
+        state.touch("movie")
     if not result.tv_season:  # the pipeline's log explains how to switch to TV show
         s.proposals = {p: prop for p, prop in result.proposals.items()
                        if p in {f.path for f in s.files}}

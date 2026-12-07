@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from typing import Callable
 
-from disc_extras_namer.core import folders, library, naming
+from disc_extras_namer.core import folders, library, naming, nfo
 from disc_extras_namer.core.config import Settings
-from disc_extras_namer.core.models import PlanItem, RunRecord, Session, new_id
+from disc_extras_namer.core.models import PlanItem, Proposal, RunRecord, Session, new_id
 from disc_extras_namer.utils import paths
 
 ImageLookup = Callable[[str, str], "Path | None"]  # (tmdb file path, size) -> cached local file
@@ -40,16 +40,72 @@ class Plan:
     existing: dict[str, int] = field(default_factory=dict)
 
 
+def new_folder_name(session: Session, settings: Settings) -> str:
+    """`Title (Year) [tmdbid-N]` from the (possibly edited) title (decision 61)."""
+    movie = session.movie
+    return naming.movie_folder_name(session.effective_title() or "Untitled",
+                                    session.effective_year(), movie.tmdb_id if movie else None,
+                                    settings.add_tmdb_id)
+
+
+def folder_source(session: Session, settings: Settings, library_root: str = "") -> tuple[str, str]:
+    """(folder name, why): "typed" in the mapping window, "existing" in the library, or "new"."""
+    if session.folder_override and session.folder_override.strip():
+        return naming.sanitize_name(session.folder_override), "typed"
+    movie = session.movie
+    if library_root:
+        found = folders.find_existing_folder(library_root, session.effective_title() or "Untitled",
+                                             session.effective_year(),
+                                             movie.tmdb_id if movie else None)
+        if found:
+            return found, "existing"
+    return new_folder_name(session, settings), "new"
+
+
 def folder_name(session: Session, settings: Settings, library_root: str = "") -> str:
     """The movie or show folder: an existing one in the library is reused as it is (decision 46)."""
+    return folder_source(session, settings, library_root)[0]
+
+
+def file_description(p: Proposal, session: Session) -> str:
+    """The row's description: the user's, else TMDB's episode summary or the title's."""
+    if p.description:
+        return p.description
+    movie = session.movie
+    if p.role == "episode" and movie and p.season is not None and p.episode is not None:
+        ep = movie.episode(p.season, p.episode)
+        return ep.overview if ep else ""
+    if p.role == "main":
+        return session.effective_overview()
+    return ""
+
+
+def metadata_items(session: Session, settings: Settings, items: list[PlanItem], movie_dir: str,
+                   existing: dict[str, int]) -> list[PlanItem]:
+    """The .nfo files Apply writes (decision 60)."""
+    if not settings.write_nfo:
+        return []
     movie = session.movie
     title, year = session.effective_title() or "Untitled", session.effective_year()
     tmdb_id = movie.tmdb_id if movie else None
-    if library_root:
-        found = folders.find_existing_folder(library_root, title, year, tmdb_id)
-        if found:
-            return found
-    return naming.movie_folder_name(title, year, tmdb_id, settings.add_tmdb_id)
+    texts: dict[str, str] = {}
+    root = None
+    for p in session.proposals.values():
+        if not p.approved:
+            continue
+        if p.role == "main":
+            texts[p.path] = nfo.movie_nfo(nfo.Info(title, file_description(p, session), year,
+                                                   tmdb_id))
+        elif p.role == "episode" and p.season is not None and p.episode is not None:
+            ep = movie.episode(p.season, p.episode) if movie else None
+            texts[p.path] = nfo.episode_nfo(nfo.Info(
+                p.title or (ep.name if ep else "") or naming.episode_code(p.season, p.episode),
+                file_description(p, session), season=p.season, episode=p.episode,
+                aired=ep.air_date if ep else ""))
+    if session.kind == "tv":
+        root = ("tvshow.nfo", nfo.tvshow_nfo(nfo.Info(title, session.effective_overview(), year,
+                                                      tmdb_id)))
+    return nfo.plan_items(items, movie_dir, existing, texts, root)
 
 
 def build(session: Session, settings: Settings, library_root: str,
@@ -66,6 +122,7 @@ def build(session: Session, settings: Settings, library_root: str,
         show_prefix=naming.show_prefix(session.effective_title() or "Untitled",
                                        session.effective_year()) if is_tv else None,
         season_dirs=folders.season_folders(Path(movie_dir)) if is_tv and library_root else None)
+    items += metadata_items(session, settings, items, str(movie_dir), existing)
     mains = [p for p in props if p.approved and p.role == "main"]
     errors = naming.validate_versions([p.version_label for p in mains])
     if is_tv:

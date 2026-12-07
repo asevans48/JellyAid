@@ -9,7 +9,7 @@ from pathlib import Path, PurePath
 from typing import Callable
 
 from disc_extras_namer.core import naming
-from disc_extras_namer.core.folders import real_case, same_episode
+from disc_extras_namer.core.folders import clean_rel_folder, real_case, same_episode
 from disc_extras_namer.core.models import (
     PROCESSED_DIR, MediaFile, PlanItem, Proposal, now_iso,
 )
@@ -79,12 +79,21 @@ def build_plan(
         items.append(PlanItem(source=source, destination=str(dest), kind=kind, size=size,
                               state=state, note=note, proposal_path=proposal_path))
 
+    def target(p: Proposal, rel_dir: str, stem: str) -> tuple[str, str]:
+        """The mapping window's overrides (section 3f) win over the computed place."""
+        if p.target_folder is not None:
+            rel_dir = clean_rel_folder(p.target_folder)
+        if p.target_name and p.target_name.strip():
+            stem = naming.sanitize_name(p.target_name)
+        return rel_dir, stem
+
     chosen = [p for p in proposals if p.approved and p.role in ("main", "extra")]
     mains = sorted((p for p in chosen if p.role == "main"), key=lambda p: natural_key(p.path))
     for p in mains:
         f = files.get(p.path)
-        stem = p.applied_name or naming.main_file_stem(folder_name, p.version_label)
-        add("", stem, _ext(p.path), f.size if f else 0, "main", p.path, p.path)
+        rel_dir, stem = target(p, "", p.applied_name or naming.main_file_stem(folder_name,
+                                                                                 p.version_label))
+        add(rel_dir, stem, _ext(p.path), f.size if f else 0, "main", p.path, p.path)
 
     seasons = dict(season_dirs or {})
     episodes = [p for p in proposals if p.approved and p.role == "episode"
@@ -97,8 +106,10 @@ def build_plan(
         stem = p.applied_name or naming.episode_stem(show_prefix or folder_name, p.season,
                                                      p.episode, p.title, p.episode_end,
                                                      p.version_label)
+        edited = p.target_folder is not None or bool(p.target_name)
+        sdir, stem = target(p, sdir, stem)
         clash = None
-        others = same_episode(existing, sdir, code) if not p.applied_name else []
+        others = same_episode(existing, sdir, code) if not (p.applied_name or edited) else []
         others = [(rel, sz) for rel, sz in others
                   if rel != f"{sdir}/{stem}{_ext(p.path)}".casefold()]
         same = next((rel for rel, sz in others if sz == size), None)
@@ -121,9 +132,13 @@ def build_plan(
                 files[p.path].makemkv_title is not None else 10**6)),
         applied_name=p.applied_name) for p in extras]
     names = naming.assign_extra_names(rows)
-    for p in sorted(extras, key=lambda p: (p.category, natural_key(names[p.path]))):
+    for p in sorted(extras, key=lambda p: (p.season or 0, p.category, natural_key(names[p.path]))):
         f = files.get(p.path)
-        add(p.category, names[p.path], _ext(p.path), f.size if f else 0, "extra", p.path, p.path)
+        rel_dir = p.category
+        if show_prefix is not None and p.season is not None:  # a season's extra (decision 62)
+            rel_dir = f"{seasons.get(p.season) or naming.season_folder_name(p.season)}/{p.category}"
+        rel_dir, stem = target(p, rel_dir, names[p.path])
+        add(rel_dir, stem, _ext(p.path), f.size if f else 0, "extra", p.path, p.path)
 
     for name, src in (artwork or {}).items():
         stem, ext = os.path.splitext(name)
@@ -204,13 +219,16 @@ def apply_plan(items: list[PlanItem], *, mode: str, staging_folder: str, undo_pa
         dest = Path(item.destination)
         try:
             _make_dirs(dest.parent, log)
-            done = _copy(item.source, dest, done, total, on_progress, cancel)
+            if item.content is not None:
+                done = _write_new(dest, item.content, done, total, on_progress)
+            else:
+                done = _copy(item.source, dest, done, total, on_progress, cancel)
             log["written"].append({"path": str(dest), "size": item.size,
                                    "proposal": item.proposal_path})
             if item.proposal_path:
                 report.applied_names[item.proposal_path] = dest.stem
             report.written.append(str(dest))
-            if mode == "move" and item.kind != "artwork":
+            if mode == "move" and item.kind not in ("artwork", "metadata"):
                 moved_to = _move_to_processed(item.source, staging_folder)
                 log["moved"].append({"from": item.source, "to": moved_to})
         except _Cancelled:
@@ -263,6 +281,16 @@ def _copy(src: str, dest: Path, done: int, total: int, on_progress, cancel) -> i
         except OSError:
             pass
         raise
+    return done
+
+
+def _write_new(dest: Path, text: str, done: int, total: int, on_progress) -> int:
+    data = text.encode("utf-8")
+    with open(long_path(dest), "xb") as fh:  # "x": never over a file that is there
+        fh.write(data)
+    done += len(data)
+    if on_progress:
+        on_progress(done, total, dest.name)
     return done
 
 

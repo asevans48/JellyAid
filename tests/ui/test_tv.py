@@ -89,7 +89,8 @@ def test_split_from_review_then_apply_plan(qapp, tmp_path):
             model.setData(model.index(i, C_TITLE), "Night" if prop.episode == 1 else "Night 2")
             prop.approved = True
     plan = transfer.build(state.session, w.ctx.settings, str(root))
-    names = sorted(Path(i.destination).relative_to(root).as_posix() for i in plan.items)
+    names = sorted(Path(i.destination).relative_to(root).as_posix() for i in plan.items
+                   if i.kind != "metadata")
     assert names == [
         "BattleStar Galactica (2003) [tmdbid-71365]/Season 00/Battlestar Galactica (2003) - S00E01 - The Lowdown.mkv",
         "BattleStar Galactica (2003) [tmdbid-71365]/Season 01/Battlestar Galactica (2003) - S01E01 - Night.mkv",
@@ -118,3 +119,36 @@ def test_season_list_follows_the_show_and_ticks_update_the_session(qapp, tmp_pat
     assert page.seasons.count() == 2
     page.seasons.item(1).setCheckState(Qt.CheckState.Checked)
     assert state.session.tv_seasons == [1, 2] and page.seasons.count() == 2
+    assert state.session.tv_seasons_source == "user"  # Analyze's AI guess no longer replaces it
+
+
+def test_tmdb_link_description_and_episode_tooltips(qapp, tmp_path, monkeypatch):
+    from disc_extras_namer.ui.models.review_table import C_TITLE
+    w, state, _, _ = show_ready(qapp, tmp_path)
+    show = state.session.movie
+    show.overview = "A miniseries about the end of the Twelve Colonies."
+    show.seasons[1].episodes[0].overview = "The Cylons attack."
+    show.seasons[1].episodes[0].air_date = "2003-12-08"
+    state.touch("movie")
+    page = w.workspace.movie
+    w.workspace.go(1)
+    assert page.about.text() == "About: A miniseries about the end of the Twelve Colonies."
+    card = w.workspace.header
+    assert "themoviedb.org/tv/71365" in card.link.text()
+    assert card.kind.text().startswith("TV show") and card.tmdb_id.text() == "71365"
+    w.workspace.go(4)
+    model = w.workspace.review.model
+    row = next(i for i, p in enumerate(model.rows) if state.session.proposals[p].episode == 1
+               and state.session.proposals[p].season == 1)
+    tip = model.data(model.index(row, C_TITLE), 3)  # ToolTipRole
+    assert "S01E01 Part 1 (2003-12-08)" in tip and "The Cylons attack." in tip
+    # a pasted link switches the kind and loads that exact title
+    loaded = []
+    monkeypatch.setattr(page, "load_tmdb", lambda tmdb_id: loaded.append(tmdb_id))
+    monkeypatch.setattr(state.ctx, "tmdb", lambda: object())
+    page.link.setText("https://www.themoviedb.org/movie/348-alien")
+    page.use_link()
+    assert state.session.kind == "movie" and loaded == [348] and page.movie_radio.isChecked()
+    page.link.setText("https://www.imdb.com/title/tt0078748/")
+    page.use_link()
+    assert "not a TMDB link" in page.info.text() and loaded == [348]

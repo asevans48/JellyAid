@@ -231,3 +231,33 @@ def parse_episode_code(text: str) -> tuple[int, int, int | None] | None:
     if end == -1 or ep == 0 and season != 0:
         return None
     return season, ep, end
+
+
+_CUT_WORDS = (("director", "Director's Cut"), ("extended", "Extended Cut"), ("unrated", "Unrated"),
+              ("theatrical", "Theatrical Cut"), ("full screen", "Fullscreen"),
+              ("fullscreen", "Fullscreen"), ("widescreen", "Widescreen"))
+
+
+def cut_from_text(text: str) -> str | None:
+    """'Alien Director's Cut' -> "Director's Cut"; None when no known cut is named."""
+    low = (text or "").casefold()
+    return next((label for word, label in _CUT_WORDS if word in low), None)
+
+
+def suggest_version_labels(items: list[tuple[str, float, float | None]]) -> dict[str, str | None]:
+    """Labels for several versions of the movie (decision 58): (key, duration, aspect) each.
+
+    The shortest is the Theatrical Cut when another is over 2 minutes longer, and the longer ones
+    Extended Cut; equal lengths with different picture shapes are Widescreen and Fullscreen.
+    """
+    if len(items) < 2:
+        return {k: None for k, _d, _a in items}
+    shortest = min(d for _k, d, _a in items)
+    out: dict[str, str | None] = {}
+    if max(d for _k, d, _a in items) - shortest > 120:
+        for key, d, _a in items:
+            out[key] = "Extended Cut" if d - shortest > 120 else "Theatrical Cut"
+        return out
+    for key, _d, aspect in items:
+        out[key] = None if aspect is None else ("Fullscreen" if aspect < 1.5 else "Widescreen")
+    return out

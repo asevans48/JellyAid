@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -179,7 +180,8 @@ class TmdbClient:
             if number is None:
                 continue
             season = TvSeason(number=number, name=s.get("name") or f"Season {number}",
-                              episode_count=s.get("episode_count") or 0)
+                              episode_count=s.get("episode_count") or 0,
+                              air_date=s.get("air_date") or "")
             if seasons is None or number in seasons:
                 season.episodes = self.season(tmdb_id, number, run_times[0] if run_times else None)
             out.append(season)
@@ -198,7 +200,8 @@ class TmdbClient:
                 raise
             return []  # 404: TMDB lists the season but has no episode data
         return [Episode(season=number, number=e["episode_number"], name=e.get("name") or "",
-                        runtime_minutes=e.get("runtime") or default_runtime)
+                        runtime_minutes=e.get("runtime") or default_runtime,
+                        overview=e.get("overview") or "", air_date=e.get("air_date") or "")
                 for e in d.get("episodes") or [] if e.get("episode_number") is not None]
 
     def image(self, file_path: str, size: str = "w342") -> Path:
@@ -262,6 +265,20 @@ def extra_candidates(movie: Movie) -> list[Candidate]:
             out.append(Candidate(id=f"tmdb-{normalise(v.name).replace(' ', '-')}-{len(out)}",
                                  title=v.name, source="tmdb", category_hint=VIDEO_CATEGORIES[v.type]))
     return out
+
+
+_URL = re.compile(r"(?:themoviedb\.org/|^\s*)(movie|tv)[/:](\d+)", re.IGNORECASE)
+
+
+def parse_tmdb_url(text: str) -> tuple[str, int] | None:
+    """'https://www.themoviedb.org/tv/71365-battlestar-galactica' -> ('tv', 71365).
+
+    Also takes 'themoviedb.org/movie/348', 'tv/71365' and 'movie:348'. None when not a TMDB link.
+    """
+    m = _URL.search(text or "")
+    if not m:
+        return None
+    return ("tv" if m.group(1).lower() == "tv" else "movie"), int(m.group(2))
 
 
 def special_candidates(show: Movie) -> list[Candidate]:

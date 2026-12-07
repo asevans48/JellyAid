@@ -67,8 +67,20 @@ class MoviePage(QWidget):
         row.addWidget(QLabel("Year"))
         row.addWidget(self.year)
         row.addWidget(search)
+        self.link = QLineEdit()
+        self.link.setPlaceholderText("…or paste a TMDB link, e.g. https://www.themoviedb.org/tv/71365")
+        self.link.returnPressed.connect(self.use_link)
+        link_btn = QPushButton("Use link")
+        link_btn.clicked.connect(self.use_link)
+        link_row = QHBoxLayout()
+        link_row.addWidget(self.link, 1)
+        link_row.addWidget(link_btn)
         self.info = QLabel()
         self.info.setWordWrap(True)
+        self.about = QLabel()
+        self.about.setWordWrap(True)
+        self.about.setStyleSheet("color:#444")
+        self.about.setVisible(False)
         self.results = QListWidget()
         self.results.setIconSize(QSize(46, 69))
         self.results.setWordWrap(True)
@@ -97,7 +109,9 @@ class MoviePage(QWidget):
         layout = QVBoxLayout(self)
         layout.addLayout(kind_row)
         layout.addLayout(row)
+        layout.addLayout(link_row)
         layout.addWidget(self.info)
+        layout.addWidget(self.about)
         layout.addWidget(self.results, 1)
         layout.addWidget(self.use_btn)
         layout.addWidget(self.seasons_box)
@@ -108,11 +122,14 @@ class MoviePage(QWidget):
         self.state = state
         self.results.clear()
         self.warning.setText("")
+        self.link.clear()
         if state is None:
+            self.about.setVisible(False)
             return
         self._show_kind(state.session.kind)
         movie = state.session.movie
         self._fill_seasons()
+        self._show_about()
         if movie:
             self.query.setText(movie.title)
             self.year.setValue(movie.year or 0)
@@ -191,7 +208,32 @@ class MoviePage(QWidget):
         client = state.ctx.tmdb() if state else None
         if item is None or client is None:
             return
-        tmdb_id = item.data(ID_ROLE)
+        self.load_tmdb(item.data(ID_ROLE))
+
+    def use_link(self) -> None:
+        """Decision 54: a pasted TMDB address picks the exact title (and movie or TV)."""
+        state = self.state
+        if state is None:
+            return
+        found = tmdb.parse_tmdb_url(self.link.text())
+        if found is None:
+            self.info.setText("That is not a TMDB link. Copy the address of the movie's or show's "
+                              "page on themoviedb.org.")
+            return
+        if state.ctx.tmdb() is None:
+            self.info.setText("No TMDB token is set (Settings), so the link cannot be loaded.")
+            return
+        kind, tmdb_id = found
+        if state.session.kind != kind:
+            state.set_kind(kind)
+            self._show_kind(kind)
+        self.load_tmdb(tmdb_id)
+
+    def load_tmdb(self, tmdb_id: int) -> None:
+        state = self.state
+        client = state.ctx.tmdb() if state else None
+        if client is None:
+            return
         self.info.setText(f"Loading {self._noun()} details…")
         tv = state.session.kind == "tv"
         seasons = sorted({0, *state.session.tv_seasons})
@@ -213,6 +255,7 @@ class MoviePage(QWidget):
                 self.info.setText(f"Using {state.display_title()}.")
                 self.warning.setText(runtime_warning(state))
                 self._fill_seasons()
+                self._show_about()
 
         def failed(exc):
             if self.state is state:
@@ -242,6 +285,14 @@ class MoviePage(QWidget):
         if area in ("movie", "all") and self.state is not None:
             self._show_kind(self.state.session.kind)
             self._fill_seasons()
+            self._show_about()
+
+    def _show_about(self) -> None:
+        """Decision 55: the chosen title's TMDB description."""
+        movie = self.state.session.movie if self.state else None
+        text = movie.overview if movie else ""
+        self.about.setText(f"About: {text}" if text else "")
+        self.about.setVisible(bool(text))
 
     # --- movie or TV show (section 3d) ----------------------------------------------
     def _noun(self) -> str:

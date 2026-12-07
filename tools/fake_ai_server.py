@@ -38,6 +38,8 @@ class FakeAi:
     transcript: str = DEFAULT_TRANSCRIPT
     rules: list[tuple[str, dict]] = field(default_factory=list)  # (substring of user text, reply)
     series_reply: dict = field(default_factory=lambda: {"groups": []})
+    seasons_reply: dict = field(default_factory=lambda: {"seasons": [1],
+                                                         "reason": "Only one season fits"})
     requests: list[dict] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -75,6 +77,8 @@ class FakeAi:
         system = next((m.get("content") for m in req.get("messages", []) if m["role"] == "system"), "")
         if schema == "series_groups" or "tidy the names" in str(system):
             reply = self.series_reply
+        elif schema == "disc_seasons" or "which seasons" in str(system):
+            reply = self.seasons_reply
         else:
             text = _user_text(req)
             reply = next((r for sub, r in self.rules if sub in text), DEFAULT_REPLY)

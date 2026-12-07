@@ -69,10 +69,19 @@ def test_split_then_apply_gives_the_users_layout(tmp_path):
     plan = transfer.build(s, Settings(), str(root))
     assert plan.errors == []
     rel = sorted(str(Path(i.destination).relative_to(root)) for i in plan.items)
+    show = "BattleStar Galactica (2003) [tmdbid-71365]"
     assert rel == [
-        "BattleStar Galactica (2003) [tmdbid-71365]/Season 00/Battlestar Galactica (2003) - S00E01 - The Lowdown.mkv",
-        "BattleStar Galactica (2003) [tmdbid-71365]/Season 01/Battlestar Galactica (2003) - S01E01 - Night.mkv",
-        "BattleStar Galactica (2003) [tmdbid-71365]/Season 01/Battlestar Galactica (2003) - S01E02 - Night 2.mkv"]
+        f"{show}/Season 00/Battlestar Galactica (2003) - S00E01 - The Lowdown.mkv",
+        f"{show}/Season 00/Battlestar Galactica (2003) - S00E01 - The Lowdown.nfo",
+        f"{show}/Season 01/Battlestar Galactica (2003) - S01E01 - Night.mkv",
+        f"{show}/Season 01/Battlestar Galactica (2003) - S01E01 - Night.nfo",
+        f"{show}/Season 01/Battlestar Galactica (2003) - S01E02 - Night 2.mkv",
+        f"{show}/Season 01/Battlestar Galactica (2003) - S01E02 - Night 2.nfo",
+        f"{show}/tvshow.nfo"]
+    night = next(i for i in plan.items if i.destination.endswith("Night.nfo"))
+    assert "<title>Night</title>" in night.content and "<episode>1</episode>" in night.content
+    no_nfo = transfer.build(s, Settings(write_nfo=False), str(root))
+    assert not any(i.kind == "metadata" for i in no_nfo.items)
 
 
 def test_already_split_files_and_movie_mode_hint(tmp_path):

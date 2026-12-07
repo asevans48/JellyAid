@@ -6,13 +6,17 @@
    "episode_number": 1,
    "season_number": 1,
    "name": "Part 1",
-   "runtime": 95
+   "runtime": 95,
+   "overview": "SYNTHETIC: placeholder summary for part one.",
+   "air_date": "2003-12-08"
   },
   {
    "episode_number": 2,
    "season_number": 1,
    "name": "Part 2",
-   "runtime": 90
+   "runtime": 90,
+   "overview": "SYNTHETIC: placeholder summary for part two.",
+   "air_date": "2003-12-09"
   }
  ]
 }

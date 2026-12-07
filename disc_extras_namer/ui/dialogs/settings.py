@@ -99,6 +99,8 @@ class SettingsDialog(QDialog):
         self.logo.setChecked(s.save_logo)
         self.add_id = QCheckBox("Add the TMDB id to new movie and show folder names ([tmdbid-348])")
         self.add_id.setChecked(s.add_tmdb_id)
+        self.nfo = QCheckBox("Write .nfo files with titles and descriptions (Jellyfin reads them)")
+        self.nfo.setChecked(s.write_nfo)
         lib_tab = QWidget()
         f = QFormLayout(lib_tab)
         f.addRow("Jellyfin Movies library", _path_row(self.library))
@@ -115,6 +117,7 @@ class SettingsDialog(QDialog):
         f.addRow(self.backdrop)
         f.addRow(self.logo)
         f.addRow(self.add_id)
+        f.addRow(self.nfo)
         tabs.addTab(lib_tab, "Library")
         # --- Discs
         self.makemkv = QLineEdit(s.makemkv_path)
@@ -165,6 +168,7 @@ class SettingsDialog(QDialog):
             tolerance_seconds=self.tol_s.value(), tolerance_percent=self.tol_p.value(),
             save_artwork=self.artwork.isChecked(), save_backdrop=self.backdrop.isChecked(),
             save_logo=self.logo.isChecked(), add_tmdb_id=self.add_id.isChecked(),
+            write_nfo=self.nfo.isChecked(),
             makemkv_path=self.makemkv.text().strip(), min_title_seconds=self.min_len.value(),
             disc_reader=self.readers[self.reader.currentIndex()]))
 
